@@ -1,7 +1,10 @@
 package com.ink2excel.app;
 
 import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Locale;
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
@@ -13,8 +16,14 @@ final class LineReader implements AutoCloseable {
     private final OrtSession session;
     private final String[] alphabet;
     private final String input;
+    private final String[] words;
 
     LineReader(byte[] model, String dictionary) throws OrtException {
+        this(model,dictionary,"");
+    }
+
+    LineReader(byte[] model,String dictionary,String vocabulary) throws OrtException {
+        words=vocabulary.isEmpty() ? new String[0] : vocabulary.split("\n");
         try (OrtSession.SessionOptions opts = new OrtSession.SessionOptions()) {
             opts.setIntraOpNumThreads(2);
             session = env.createSession(model, opts);
@@ -31,11 +40,96 @@ final class LineReader implements AutoCloseable {
         return gray[(top + y) * stride + left + x] & 255;
     }
 
-    // Bilinear resampling to 48px height with a white margin around the ink.
+    private static final class Reading {
+        String text;
+        float score;
+        boolean review;
+    }
+
+    // Rank the visual readings without inserting dictionary words.
+    // Keep spelling checks out of names, identifiers, notes and amounts.
+    private void checkWords(Reading result) {
+        if (words.length==0) return;
+        for (String token:result.text.split(" ")) {
+            if (!token.matches("[A-Za-z][a-z]{2,}")) continue;
+            if (Arrays.binarySearch(words,token.toLowerCase(Locale.ROOT))<0) {
+                result.score-=.14f;
+                result.review=true;
+            }
+        }
+    }
+
     void append(Sheet.Cell cell, byte[] gray, int stride, int left, int top,
                 int width, int height, int margin) throws OrtException {
+        Reading result=read(gray,stride,left,top,width,height,margin,1,false,false);
+        if (result.review) cell.review=true;
+        if (!result.text.isEmpty()) cell.text+=(cell.text.isEmpty() ? "" : " ")+result.text;
+    }
+
+    void readField(Sheet.Cell cell, byte[] gray, int stride, int left, int top, int width, int height,
+                   String heading) throws OrtException {
+        boolean description=heading.matches("(?i)description|particulars|item|details|item description");
+        boolean count=heading.matches("(?i)qty[.]?|quantity|no[.]?|s[.]? *no[.]?|#");
+        int margin=Math.max(2,Math.round(height*.25f));
+        Reading best=read(gray,stride,left,top,width,height,margin,1,description,false);
+        boolean disputed=false;
+        if (description && (best.review || best.score<.97f)) {
+            cell.alternatives=new ArrayList<>();
+            cell.alternatives.add(best.text);
+            // Handwriting can be narrow, broad or joined. Compare readings at
+            // two more aspect ratios. Flag differences for a human to review.
+            for (float squeeze:new float[]{1f,.72f}) {
+                int pad=Math.max(2,Math.round(height*(squeeze==1 ? .10f : .30f)));
+                Reading other=read(gray,stride,left,top,width,height,pad,squeeze,true,false);
+                cell.alternatives.add(other.text);
+                if (!other.text.equalsIgnoreCase(best.text)) disputed=true;
+                if (other.score>best.score) best=other;
+            }
+        } else if (count && !best.text.matches("[0-9]+([.,][0-9]+)?") && width<height*4) {
+            // A detached dot after a list number is common. Keep decimal
+            // fractions and signs. Never fill numbers from a row's position.
+            int end=width;
+            for (int x=width-1;x>=0;x--) {
+                boolean occupied=false;
+                for (int y=0;y<height;y++)
+                    if ((gray[(top+y)*stride+left+x]&255)<210) { occupied=true; break; }
+                if (!occupied && x<width-1) {
+                    int min=height,max=-1;
+                    for (int i=x+1;i<width;i++) for (int y=0;y<height;y++)
+                        if ((gray[(top+y)*stride+left+i]&255)<210) {
+                            min=Math.min(min,y); max=Math.max(max,y);
+                        }
+                    if (max>=0 && max-min<height*.45f && width-x<height*.6f) {
+                        end=x;
+                        while (end>0) {
+                            int ink=0;
+                            for (int y=0;y<height;y++)
+                                if ((gray[(top+y)*stride+left+end-1]&255)<210) ink++;
+                            if (ink>0) break;
+                            end--;
+                        }
+                    }
+                    break;
+                }
+            }
+            if (end>0 && best.text.matches("[A-Za-z0-9!|]*[ .:'·,–-]*")) {
+                Reading other=read(gray,stride,left,top,end,height,Math.round(height*.30f),.72f,false,true);
+                if (other.text.matches("[0-9]+")) {
+                    best=other;
+                    disputed=true;
+                }
+            }
+        }
+        cell.score=best.score;
+        cell.text=best.text;
+        cell.review=disputed || best.review;
+    }
+
+    // Bilinear resampling to 48px height with a white margin around the ink.
+    private Reading read(byte[] gray, int stride, int left, int top, int width, int height,
+                         int margin, float squeeze, boolean description, boolean digits) throws OrtException {
         float scale = (height + 2 * margin) / 48f;
-        int scaled = Math.max(1, Math.min(960, Math.round((width + 2 * margin) / scale)));
+        int scaled = Math.max(1, Math.min(960, Math.round((width*squeeze + 2 * margin) / scale)));
         int padded = Math.max(320, scaled);
         int plane = padded * 48;
         float[] tensor = new float[3 * plane];
@@ -44,7 +138,7 @@ final class LineReader implements AutoCloseable {
             int iy = (int) Math.floor(fy);
             float dy = fy - iy;
             for (int x = 0; x < scaled; x++) {
-                float fx = (x + .5f) * (width + 2 * margin) / scaled - margin - .5f;
+                float fx = ((x + .5f) * (width*squeeze + 2 * margin) / scaled - margin) / squeeze - .5f;
                 int ix = (int) Math.floor(fx);
                 float dx = fx - ix;
                 float a = sample(gray, stride, left, top, width, height, ix, iy);
@@ -61,23 +155,34 @@ final class LineReader implements AutoCloseable {
              OrtSession.Result prediction = session.run(Collections.singletonMap(input, t))) {
             float[][] steps = ((float[][][]) prediction.get(0).getValue())[0];
             StringBuilder text = new StringBuilder();
+            Reading result=new Reading();
             int previous = 0, count = 0;
             float total = 0;
             for (float[] scores : steps) {
                 int best = 0;
                 for (int k = 1; k < scores.length; k++)
                     if (scores[k] > scores[best]) best = k;
+                if (digits && best>0 && best<=alphabet.length && alphabet[best-1].matches("[A-Za-z!|]")) {
+                    int digit=0;
+                    for (int k=1;k<=alphabet.length;k++)
+                        if (scores[k]>.15f && (digit==0 || scores[k]>scores[digit])
+                                && alphabet[k-1].matches("[0-9]")) digit=k;
+                    if (digit!=0) best=digit;
+                }
                 if (best != 0 && best != previous) {
                     text.append(best == alphabet.length + 1 ? " " : alphabet[best-1]);
                     count++;
                     total += scores[best];
-                    if (scores[best] < .65f) cell.review = true;
+                    if (scores[best] < .65f) result.review = true;
                 }
                 previous = best;
             }
-            String part = text.toString().trim();
-            if (part.isEmpty() || total < .90f * count) cell.review = true;
-            if (!part.isEmpty()) cell.text += (cell.text.isEmpty() ? "" : " ") + part;
+            result.text=text.toString();
+            result.score=count==0 ? 0 : total/count;
+            if (description) checkWords(result);
+            result.text=result.text.trim();
+            if (result.text.isEmpty() || result.score<.90f) result.review=true;
+            return result;
         }
     }
 }

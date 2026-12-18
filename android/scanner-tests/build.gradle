@@ -2,7 +2,7 @@
 plugins { id 'java' }
 sourceSets.main.java {
     srcDir '../app/src/main/java'
-    include '**/PageScanner.java', '**/Sheet.java', '**/LineReader.java', '**/Workbook.java', '**/DigitReader.java'
+    include '**/PageScanner.java', '**/FormGrid.java', '**/Sheet.java', '**/LineReader.java', '**/Workbook.java', '**/DigitReader.java'
 }
 dependencies {
     implementation "com.microsoft.onnxruntime:onnxruntime:$ortVersion"

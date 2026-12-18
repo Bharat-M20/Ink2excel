@@ -17,7 +17,7 @@ public class ScannerTest {
 
     private static LineReader reader() throws Exception {
         return new LineReader(Files.readAllBytes(ASSETS.resolve("english.onnx")),
-                Files.readString(ASSETS.resolve("alphabet.txt")));
+                Files.readString(ASSETS.resolve("alphabet.txt")),Files.readString(ASSETS.resolve("words.txt")));
     }
 
     @Test public void scanRepositoryExamples() throws Exception {
@@ -63,6 +63,71 @@ public class ScannerTest {
             assertEquals("42.30",xml.getElementsByTagName("v").item(0).getTextContent());
             assertEquals("AB2",cells.item(55).getAttributes().getNamedItem("r").getNodeValue());
         }
+    }
+
+    @Test public void angledFormKeepsAmountColumnAndSkipsFooter() throws Exception {
+        var bytes=new java.io.ByteArrayOutputStream();
+        assertTrue(ImageIO.write(SlopedForm.render(.12),"jpg",bytes));
+        BufferedImage image=ImageIO.read(new java.io.ByteArrayInputStream(bytes.toByteArray()));
+        int w=image.getWidth(),h=image.getHeight();
+        PageScanner scanner=new PageScanner(w,h,image.getRGB(0,0,w,h,null,0,w));
+        assertTrue(scanner.hasForm());
+        try (LineReader reader=reader()) {
+            Sheet result=scanner.scan(reader,false,(n,total)->assertTrue(n<=total));
+            assertEquals(4,result.columns);
+            assertEquals(12,result.rows.size());
+            assertEquals("Amount",result.rows.get(0).get(3).text);
+            assertEquals("Cleaning",result.rows.get(1).get(1).text);
+            for (int i=1;i<=10;i++) {
+                var row=result.rows.get(i);
+                assertEquals("",row.get(2).text);
+                assertEquals(String.valueOf(i+100),row.get(3).text);
+                for (Sheet.Cell cell:row) {
+                    assertTrue(cell.x>=0 && cell.y>=0);
+                    assertTrue(cell.x+cell.width<=w && cell.y+cell.height<=h);
+                }
+            }
+            assertEquals("Total",result.rows.get(11).get(2).text);
+            assertEquals("1055",result.rows.get(11).get(3).text);
+            assertTrue(result.checkTotal().startsWith("Amounts add up"));
+            Files.createDirectories(OUTPUT);
+            Workbook.write(Files.newOutputStream(OUTPUT.resolve("tilted.xlsx")),result,false);
+        }
+    }
+
+    @Test public void comparingTotalsNeverRewritesValues() {
+        Sheet sheet=new Sheet(4,2);
+        sheet.rows.get(0).get(1).text="Amount";
+        sheet.rows.get(1).get(1).text="111.10";
+        sheet.rows.get(2).get(1).text="0.20";
+        sheet.rows.get(3).get(0).text="Total";
+        sheet.rows.get(3).get(1).text="111.35";
+        assertTrue(sheet.checkTotal().contains("111.30"));
+        assertEquals("111.35",sheet.rows.get(3).get(1).text);
+        sheet.rows.get(3).get(1).text="111.3";
+        assertTrue(sheet.checkTotal().startsWith("Amounts add up"));
+        sheet.rows.get(1).get(1).text="I11.10";
+        assertTrue(sheet.checkTotal().contains("B2"));
+        sheet.rows.get(3).get(0).text="Other";
+        assertEquals("",sheet.checkTotal());
+    }
+
+    @Test public void onlyReconsiderAlternativesSeenInAnUncertainDescription() {
+        Sheet sheet=new Sheet(4,2);
+        sheet.rows.get(1).get(0).text="Green slate";
+        Sheet.Cell uncertain=sheet.rows.get(2).get(0);
+        uncertain.text="Blue state";
+        uncertain.review=true;
+        uncertain.score=.78f;
+        uncertain.alternatives=java.util.Arrays.asList("Blue state","Blue slate");
+        Sheet.Cell other=sheet.rows.get(3).get(0);
+        other.text="Blue state";
+        other.review=true;
+        other.alternatives=java.util.Arrays.asList("Blue state","Blues");
+        sheet.compareDescriptions();
+        assertEquals("Blue slate",uncertain.text);
+        assertTrue(uncertain.review);
+        assertEquals("Blue state",other.text);
     }
 
     @Test public void rejectsEmptyPhotos() throws Exception {

@@ -9,7 +9,10 @@ import ai.onnxruntime.OrtException;
 final class PageScanner {
     interface Progress { void update(int completed, int total); }
     private final int w, h;
-    private final byte[] gray;
+    private final byte[] gray, contrast, pen, weak;
+    private FormGrid form;
+    private boolean checkedForm;
+    private String formHeading;
     private final boolean[] ink;
     private final int[] rowInk, columnInk;
 
@@ -17,6 +20,9 @@ final class PageScanner {
         w = width;
         h = height;
         gray = new byte[w*h];
+        contrast = new byte[w*h];
+        pen = new byte[w*h];
+        weak = new byte[w*h];
         ink = new boolean[w*h];
         rowInk = new int[h];
         columnInk = new int[w];
@@ -41,6 +47,12 @@ final class PageScanner {
                         - sums[top*(w+1)+right] + sums[top*(w+1)+left];
                 int mean = sum / ((bottom-top)*(right-left));
                 int value = gray[y*w+x]&255;
+                int rgb=pixels[y*w+x], red=(rgb>>16)&255;
+                int blueContrast=(rgb&255)+((rgb>>8)&255)-2*red;
+                int darkness=Math.max(0,Math.min(255,(mean-value-12)*5/2));
+                contrast[y*w+x]=(byte)darkness;
+                pen[y*w+x]=(byte)Math.min(darkness,Math.max(0,(blueContrast-30)*16));
+                weak[y*w+x]=(byte)Math.min(darkness,Math.max(0,(blueContrast-10)*14));
                 if (value < mean - Math.max(18, mean/8)) {
                     ink[y*w+x] = true;
                     rowInk[y]++;
@@ -48,6 +60,21 @@ final class PageScanner {
                 }
             }
         }
+    }
+
+    // Compression mixes the colour of a pen stroke with the line underneath.
+    // Restore weak colours only within a small neighbourhood of known blue ink.
+    private byte[] restoreCrossings(int radius) {
+        byte[] restored=pen.clone();
+        for (int y=0;y<h;y++) for (int x=0;x<w;x++) {
+            int i=y*w+x, best=pen[i]&255, limit=weak[i]&255;
+            if (limit<=best) continue;
+            for (int ny=Math.max(0,y-radius);ny<=Math.min(h-1,y+radius) && best<limit;ny++)
+                for (int nx=Math.max(0,x-radius);nx<=Math.min(w-1,x+radius);nx++)
+                    best=Math.max(best,pen[ny*w+nx]&255);
+            restored[i]=(byte)Math.min(limit,best);
+        }
+        return restored;
     }
 
     /** Estimate a small camera tilt by maximizing the sharpness of horizontal projections. */
@@ -96,7 +123,80 @@ final class PageScanner {
         return result;
     }
 
+    boolean hasForm() {
+        if (!checkedForm) {
+            form=FormGrid.find(w,h,ink);
+            checkedForm=true;
+            if (form!=null) {
+                // Keep the original high-resolution crops for genuinely straight grids.
+                int straightRows=bands(rowInk,Math.max(2,w*46/100),4).size();
+                int straightCols=bands(columnInk,Math.max(2,h*43/100),4).size();
+                if (straightRows==form.horizontal.size() && straightCols==form.vertical.size())
+                    form=null;
+            }
+        }
+        return form!=null;
+    }
+
+    private Sheet scanForm(LineReader reader, Progress progress) throws OrtException, InterruptedException {
+        int rows=form.horizontal.size()-1, cols=form.vertical.size()-1;
+        Sheet sheet=new Sheet(rows,cols);
+        byte[] restored=restoreCrossings(Math.max(1,Math.min(w,h)/400)), wider=null;
+        int populated=0;
+        for (int r=0;r<rows;r++) {
+            for (int c=0;c<cols;c++) {
+                if (Thread.interrupted()) throw new InterruptedException();
+                Sheet.Cell cell=sheet.rows.get(r).get(c);
+                int end=c+1;
+                if (r==0) {
+                    while (end<cols && !form.headerDivider(end,ink)) end++;
+                }
+                FormGrid.Region crop=form.crop(r,c,end,contrast,restored,cell);
+                if (crop!=null) {
+                    PageScanner region=new PageScanner(crop.width,crop.height,crop.pixels);
+                    if (crop.blue && r>0) region.formHeading=sheet.rows.get(0).get(c).text;
+                    region.recognize(cell,reader,0,0,crop.width,crop.height);
+                    // If a joined word remains unclear, try recovering wider
+                    // strokes. Keep this out of the numeric columns.
+                    if (cell.alternatives!=null && cell.score<.78f) {
+                        if (wider==null) wider=restoreCrossings(Math.max(2,Math.round(Math.min(w,h)*.005f)));
+                        Sheet.Cell second=new Sheet.Cell();
+                        FormGrid.Region retry=form.crop(r,c,end,contrast,wider,second);
+                        if (retry!=null && retry.blue) {
+                            PageScanner next=new PageScanner(retry.width,retry.height,retry.pixels);
+                            next.formHeading=region.formHeading;
+                            next.recognize(second,reader,0,0,retry.width,retry.height);
+                            if (second.score>cell.score && !second.text.isEmpty()) {
+                                cell.text=second.text;
+                                cell.score=second.score;
+                                cell.review=true;
+                            }
+                        }
+                    }
+                    if (!cell.text.isEmpty()) populated++;
+                }
+                c=end-1;
+                progress.update(r*cols+c+1,rows*cols);
+            }
+        }
+        if (populated<2)
+            throw new IllegalArgumentException("The grid was visible but I couldn’t read the entries. Try a closer photo.");
+        // Blank template rows are common on forms. Preserve internal blank columns
+        // so that numeric amounts never slide into an unused rate column.
+        sheet.rows.removeIf(row->row.stream().allMatch(cell->cell.text.isEmpty() && !cell.review));
+        while (sheet.columns>1 && sheet.rows.stream().allMatch(row -> {
+            Sheet.Cell last=row.get(row.size()-1);
+            return last.text.isEmpty() && !last.review;
+        })) {
+            for (List<Sheet.Cell> row:sheet.rows) row.remove(sheet.columns-1);
+            sheet.columns--;
+        }
+        sheet.compareDescriptions();
+        return sheet;
+    }
+
     Sheet scan(LineReader reader, boolean notes, Progress progress) throws OrtException, InterruptedException {
+        if (!notes && hasForm()) return scanForm(reader,progress);
         List<int[]> rows = betweenRules(bands(rowInk, Math.max(2,w*46/100), 4));
         List<int[]> cols = betweenRules(bands(columnInk, Math.max(2,h*43/100), 4));
         if (rows.isEmpty() || cols.isEmpty() || notes) {
@@ -156,6 +256,10 @@ final class PageScanner {
         }
         if (count < 10 || bottom-top < 3) { cell.review = count > 0; return; }
         int height = bottom-top;
+        if (formHeading!=null && right-left<=height*14) {
+            reader.readField(cell,gray,w,left,top,right-left,height,formHeading);
+            return;
+        }
         // Split long lines at the largest inter-word gap in the next reading window.
         if (right-left > 7*height) {
             int gap = 0, widest = 0, split = -1;
@@ -166,6 +270,7 @@ final class PageScanner {
                 if (gap > widest) { widest = gap; split = x-gap/2; }
             }
             if (widest >= Math.max(2,height/16)) {
+                formHeading=null;
                 recognize(cell, reader, left, top, split, bottom);
                 recognize(cell, reader, split, top, right, bottom);
                 cell.review = true;

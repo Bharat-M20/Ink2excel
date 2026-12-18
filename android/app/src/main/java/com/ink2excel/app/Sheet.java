@@ -1,7 +1,11 @@
 package com.ink2excel.app;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /** Coordinates refer to the deskewed source shown in the review screen. */
 final class Sheet {
@@ -9,6 +13,8 @@ final class Sheet {
     static final class Cell {
         String text = "";
         boolean review;
+        float score;
+        List<String> alternatives;
         int x, y, width, height;
     }
 
@@ -20,6 +26,81 @@ final class Sheet {
             throw new IllegalArgumentException("Crop to one table or a smaller section and try again.");
         this.columns = columns;
         for (int i = 0; i < rowCount; i++) addRow();
+    }
+
+    // Resolve near ties in an uncertain description using clear words in the
+    // same column. Only consider words the model saw at this exact position.
+    // Leave every such cell marked for review.
+    void compareDescriptions() {
+        for (int c=0;c<columns;c++) {
+            Set<String> clear=new HashSet<>();
+            for (int r=1;r<rows.size();r++) {
+                Cell cell=rows.get(r).get(c);
+                if (!cell.review) for (String word:cell.text.split(" "))
+                    if (word.matches("[A-Za-z]{4,}")) clear.add(word.toLowerCase(Locale.ROOT));
+            }
+            for (List<Cell> row:rows) {
+                Cell cell=row.get(c);
+                if (cell.alternatives==null) continue;
+                if (cell.review && cell.score<.9f) {
+                    String[] chosen=cell.text.split(" ");
+                    for (String line:cell.alternatives) {
+                        String[] other=line.split(" ");
+                        if (other.length!=chosen.length) continue;
+                        for (int i=0;i<chosen.length;i++) {
+                            String a=chosen[i].toLowerCase(Locale.ROOT), b=other[i].toLowerCase(Locale.ROOT);
+                            if (!clear.contains(b) || clear.contains(a) || a.length()!=b.length()
+                                    || !a.matches("[a-z]+")) continue;
+                            int diff=0;
+                            for (int k=0;k<a.length();k++) if (a.charAt(k)!=b.charAt(k)) diff++;
+                            if (diff==1) chosen[i]=other[i];
+                        }
+                    }
+                    cell.text=joinWords(chosen);
+                }
+                cell.alternatives=null;
+            }
+        }
+    }
+
+    private static String joinWords(String[] words) {
+        StringBuilder text=new StringBuilder();
+        for (String word:words) {
+            if (text.length()>0) text.append(' ');
+            text.append(word);
+        }
+        return text.toString();
+    }
+
+    // Compare only a clearly labelled amount column with a final total.
+    // Display any discrepancy without rewriting any of the recognised values.
+    String checkTotal() {
+        if (rows.size()<3) return "";
+        List<Cell> last=rows.get(rows.size()-1);
+        int amount=-1;
+        boolean labelled=false;
+        for (int c=0;c<columns;c++) {
+            if (rows.get(0).get(c).text.trim().equalsIgnoreCase("Amount")) {
+                if (amount>=0) return "";
+                amount=c;
+            }
+            if (last.get(c).text.trim().matches("(?i)(grand +)?total[.]?")) labelled=true;
+        }
+        if (amount<0 || !labelled) return "";
+        BigDecimal sum=BigDecimal.ZERO;
+        for (int r=1;r<rows.size();r++) {
+            String text=rows.get(r).get(amount).text.trim();
+            if (!text.matches("-?[0-9]+([.][0-9]+)?"))
+                return "Check "+Workbook.column(amount)+(r+1)+" before comparing the total.";
+            BigDecimal value=new BigDecimal(text);
+            if (r==rows.size()-1) {
+                if (value.compareTo(sum)!=0)
+                    return "Check amounts. They add to "+sum.toPlainString()+" but the total shows "+text+".";
+                return "Amounts add up to "+text+". Check against the photo.";
+            }
+            sum=sum.add(value);
+        }
+        return "";
     }
 
     void addRow() {

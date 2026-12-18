@@ -301,9 +301,10 @@ public class MainActivity extends Activity {
         boolean lines = notes;
         job = worker.submit(() -> {
             try (LineReader reader=new LineReader(asset("english.onnx"),
-                    new String(asset("alphabet.txt"),StandardCharsets.UTF_8))) {
+                    new String(asset("alphabet.txt"),StandardCharsets.UTF_8),
+                    new String(asset("words.txt"),StandardCharsets.UTF_8))) {
                 PageScanner page = Photo.scanner(original);
-                double angle = page.skew();
+                double angle = !lines && page.hasForm() ? 0 : page.skew();
                 Bitmap aligned = angle==0 ? original : Photo.rotate(original,(float)-angle);
                 if (aligned!=original) page=Photo.scanner(aligned);
                 Sheet result = page.scan(reader,lines,(n,total) -> runOnUiThread(() -> {
@@ -325,6 +326,29 @@ public class MainActivity extends Activity {
         });
     }
 
+    // Give narrow numeric columns less space so the amount stays visible
+    // beside the description on a phone. Large tables can still scroll.
+    private int[] columnWidths() {
+        int[] widths=new int[sheet.columns];
+        int available=root.getWidth()-root.getPaddingLeft()-root.getPaddingRight()-dp(42);
+        if (available<=0) available=dp(290);
+        android.text.TextPaint paint=box("",LINE).getPaint();
+        int longest=0, used=0;
+        for (int c=0;c<sheet.columns;c++) {
+            int width=dp(48);
+            for (var row:sheet.rows) {
+                int measured=(int)Math.ceil(paint.measureText(row.get(c).text))+dp(16);
+                width=Math.max(width,Math.min(dp(134),measured));
+            }
+            widths[c]=width;
+            if (width>widths[longest]) longest=c;
+            used+=width;
+        }
+        if (used<available) widths[longest]+=available-used;
+        else widths[longest]-=Math.min(used-available,Math.max(0,widths[longest]-dp(104)));
+        return widths;
+    }
+
     private void review() {
         header("Review sheet","New scan",() -> discard(this::home));
         int uncertain=0;
@@ -332,7 +356,10 @@ public class MainActivity extends Activity {
         root.addView(text(sheet.rows.size()+" rows  ·  "+sheet.columns+" column"+(sheet.columns==1?"":"s")
                 +"  ·  "+uncertain+" to check",15,GREEN,true));
         space(root,6);
-        root.addView(text("Tap a cell to verify or edit it. Check yellow cells and all amounts.",14,MUTED,false));
+        String check=notes ? "" : sheet.checkTotal();
+        if (!check.isEmpty()) root.addView(text(check,14,
+                check.startsWith("Check") ? Color.rgb(150,66,0) : GREEN,true));
+        root.addView(text("Tap a cell to edit it. Check yellow cells and all amounts.",14,MUTED,false));
         space(root,12);
         ScrollView vertical = new ScrollView(this);
         reviewScroll = vertical;
@@ -344,8 +371,8 @@ public class MainActivity extends Activity {
         grow(root,vertical);
         LinearLayout labels=row();
         labels.addView(box("",LINE),dp(42),dp(36));
-        int width=dp(sheet.columns==1 ? 290 : 134);
-        for (int c=0;c<sheet.columns;c++) labels.addView(box(Workbook.column(c),LINE),width,dp(36));
+        int[] widths=columnWidths();
+        for (int c=0;c<sheet.columns;c++) labels.addView(box(Workbook.column(c),LINE),widths[c],dp(36));
         grid.addView(labels);
         for (int r=0;r<sheet.rows.size();r++) {
             LinearLayout line=row();
@@ -357,7 +384,7 @@ public class MainActivity extends Activity {
                 String ref=Workbook.column(c)+(r+1);
                 v.setContentDescription(ref+" "+cell.text+(cell.review ? ", needs review" : ""));
                 v.setOnClickListener(view -> edit(ref,cell));
-                line.addView(v,width,dp(54));
+                line.addView(v,widths[c],dp(54));
             }
             grid.addView(line);
         }

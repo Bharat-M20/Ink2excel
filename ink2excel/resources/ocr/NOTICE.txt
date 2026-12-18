@@ -10,3 +10,10 @@ with the MNIST training split (Yann LeCun, Corinna Cortes and Christopher J.C. B
 Dataset source https://storage.googleapis.com/tensorflow/tf-keras-datasets/mnist.npz
 Dataset SHA-256 731c5ac602752760c8e48fbffcf8c3b850d9dc2a2aedcf2cc48468fc17b673d1
 digits.onnx SHA-256 ec279aa430af8a26f93867a6396827a9d5d47bdff87814e232fb8c1c0289b3f4
+
+words.txt is a modified word list derived from the SCOWL en_GB-ise Hunspell
+dictionary, version 2020.12.07, distributed by wooorm/dictionaries.
+https://raw.githubusercontent.com/wooorm/dictionaries/main/dictionaries/en-GB/index.dic
+Source SHA-256 869fe17ba4ee4b5401c60a666ee2d6a3dcc237f460b7294435df1cc6a799aa57
+Changes: removed affix flags, retained lowercase ASCII entries of at least
+three letters, sorted and removed duplicates. See SCOWL-LICENSE.txt.

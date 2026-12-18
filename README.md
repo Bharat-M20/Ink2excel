@@ -4,9 +4,11 @@ Read handwritten English and numbers from photos, check the values against the p
 
 ## Android
 
-[Download the test APK](Ink2Excel.apk) · [Installation and build guide](android/README_ANDROID.md)
+[Download the Android 1.2.0 test APK](Ink2Excel.apk) · [Installation and build guide](android/README_ANDROID.md)
 
 Open the app, take or choose a photo, then select **Table** for grids or aligned columns, or **Notes** for one row per line. Tap **Read handwriting**, review the result, then tap **Save Excel file**. The native app works without a computer or local server.
+
+For angled forms, keep the whole table in view. Table mode follows the grid and separates blue pen strokes from coloured ruling. If it detects an Amount column and a final Total row, it compares them during review. Tap yellow cells to check the original handwriting.
 
 ## Desktop
 
