@@ -1,0 +1,70 @@
+{
+  "cold_model_load_time_s": 25.28,
+  "memory_with_model_mb": 1771.09,
+  "cases": {
+    "case1_clear_ruled": {
+      "1_image_loading_ms": 14.04,
+      "2_preprocessing_ms": 104.14,
+      "3_table_detection_ms": 20.62,
+      "4_cell_segmentation_ms": 19.58,
+      "5_model_loading_warm_ms": 0.01,
+      "6_ocr_inference_total_s": 127.2,
+      "6_ocr_inference_per_cell_s": 7.95,
+      "cell_count": 16,
+      "non_empty_cells": 16,
+      "8_table_assembly_ms": 0.01,
+      "7_context_correction_ms": 8.45,
+      "9_excel_generation_ms": 55.73,
+      "memory_usage_mb": 1616.5,
+      "memory_delta_mb": -154.59
+    },
+    "case2_unruled_aligned": {
+      "1_image_loading_ms": 8.93,
+      "2_preprocessing_ms": 43.27,
+      "3_table_detection_ms": 28.63,
+      "4_cell_segmentation_ms": 5.13,
+      "5_model_loading_warm_ms": 0.0,
+      "6_ocr_inference_total_s": 133.6,
+      "6_ocr_inference_per_cell_s": 8.35,
+      "cell_count": 16,
+      "non_empty_cells": 16,
+      "8_table_assembly_ms": 0.01,
+      "7_context_correction_ms": 1.83,
+      "9_excel_generation_ms": 36.95,
+      "memory_usage_mb": 1617.79,
+      "memory_delta_mb": 5.83
+    },
+    "case3_financial_records": {
+      "1_image_loading_ms": 8.42,
+      "2_preprocessing_ms": 55.09,
+      "3_table_detection_ms": 15.68,
+      "4_cell_segmentation_ms": 15.81,
+      "5_model_loading_warm_ms": 0.0,
+      "6_ocr_inference_total_s": 205.82,
+      "6_ocr_inference_per_cell_s": 8.233,
+      "cell_count": 25,
+      "non_empty_cells": 25,
+      "8_table_assembly_ms": 0.02,
+      "7_context_correction_ms": 5.27,
+      "9_excel_generation_ms": 42.42,
+      "memory_usage_mb": 1622.19,
+      "memory_delta_mb": 10.06
+    },
+    "case4_difficult_handwriting": {
+      "1_image_loading_ms": 13.58,
+      "2_preprocessing_ms": 68.49,
+      "3_table_detection_ms": 16.35,
+      "4_cell_segmentation_ms": 18.43,
+      "5_model_loading_warm_ms": 0.0,
+      "6_ocr_inference_total_s": 119.45,
+      "6_ocr_inference_per_cell_s": 7.466,
+      "cell_count": 16,
+      "non_empty_cells": 16,
+      "8_table_assembly_ms": 0.01,
+      "7_context_correction_ms": 1.87,
+      "9_excel_generation_ms": 38.66,
+      "memory_usage_mb": 1617.69,
+      "memory_delta_mb": 3.3
+    }
+  }
+}

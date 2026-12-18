@@ -1,0 +1,40 @@
+{
+  "id": "case2_unruled_aligned",
+  "name": "Test Case 2: Unruled Aligned Table",
+  "description": "Unruled table relying entirely on whitespace column alignment with consistent headers.",
+  "expected_mode": "unruled",
+  "expected_rows": 4,
+  "expected_cols": 4,
+  "headers": [
+    "Name",
+    "Role",
+    "Dept",
+    "Ext"
+  ],
+  "grid": [
+    [
+      "Name",
+      "Role",
+      "Dept",
+      "Ext"
+    ],
+    [
+      "Alice",
+      "Lead",
+      "Dev",
+      "401"
+    ],
+    [
+      "Bob",
+      "Manager",
+      "Sales",
+      "402"
+    ],
+    [
+      "Charlie",
+      "Analyst",
+      "Ops",
+      "403"
+    ]
+  ]
+}

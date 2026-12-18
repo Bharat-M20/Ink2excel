@@ -1,0 +1,79 @@
+{
+  "cases": {
+    "case1_clear_ruled": {
+      "1_image_loading_ms": 13.86,
+      "2_preprocessing_ms": 101.91,
+      "3_table_detection_ms": 19.9,
+      "4_cell_segmentation_ms": 16.6,
+      "5_model_loading_warm_ms": 0.01,
+      "6_ocr_inference_total_s": 89.3,
+      "6_ocr_inference_per_cell_s": 5.581,
+      "cell_count": 16,
+      "non_empty_cells": 16,
+      "8_table_assembly_ms": 0.02,
+      "7_context_correction_ms": 81.06,
+      "9_excel_generation_ms": 86.06,
+      "memory_usage_mb": 2067.93,
+      "memory_delta_mb": 297.08,
+      "speedup_factor": 1.42
+    },
+    "case2_unruled_aligned": {
+      "1_image_loading_ms": 42.1,
+      "2_preprocessing_ms": 107.78,
+      "3_table_detection_ms": 82.19,
+      "4_cell_segmentation_ms": 5.95,
+      "5_model_loading_warm_ms": 0.01,
+      "6_ocr_inference_total_s": 80.77,
+      "6_ocr_inference_per_cell_s": 5.048,
+      "cell_count": 16,
+      "non_empty_cells": 16,
+      "8_table_assembly_ms": 0.01,
+      "7_context_correction_ms": 2.66,
+      "9_excel_generation_ms": 36.29,
+      "memory_usage_mb": 2068.57,
+      "memory_delta_mb": 5.18,
+      "speedup_factor": 1.65
+    },
+    "case3_financial_records": {
+      "1_image_loading_ms": 51.7,
+      "2_preprocessing_ms": 80.86,
+      "3_table_detection_ms": 20.52,
+      "4_cell_segmentation_ms": 20.1,
+      "5_model_loading_warm_ms": 0.0,
+      "6_ocr_inference_total_s": 115.99,
+      "6_ocr_inference_per_cell_s": 4.64,
+      "cell_count": 25,
+      "non_empty_cells": 25,
+      "8_table_assembly_ms": 0.01,
+      "7_context_correction_ms": 6.33,
+      "9_excel_generation_ms": 84.78,
+      "memory_usage_mb": 1904.89,
+      "memory_delta_mb": -155.88,
+      "speedup_factor": 1.77
+    },
+    "case4_difficult_handwriting": {
+      "1_image_loading_ms": 58.48,
+      "2_preprocessing_ms": 64.11,
+      "3_table_detection_ms": 12.68,
+      "4_cell_segmentation_ms": 11.73,
+      "5_model_loading_warm_ms": 0.01,
+      "6_ocr_inference_total_s": 75.52,
+      "6_ocr_inference_per_cell_s": 4.72,
+      "cell_count": 16,
+      "non_empty_cells": 16,
+      "8_table_assembly_ms": 0.01,
+      "7_context_correction_ms": 2.45,
+      "9_excel_generation_ms": 26.37,
+      "memory_usage_mb": 2073.07,
+      "memory_delta_mb": 174.68,
+      "speedup_factor": 1.58
+    }
+  },
+  "comparison": {},
+  "overall": {
+    "baseline_total_inference_s": 586.07,
+    "optimized_total_inference_s": 361.58,
+    "total_seconds_saved": 224.49,
+    "overall_speedup_factor": 1.62
+  }
+}

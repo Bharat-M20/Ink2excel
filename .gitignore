@@ -1,0 +1,36 @@
+# Dependencies and development tools
+.tools/
+.venv/
+venv/
+node_modules/
+.gradle/
+
+# Python cache
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# Build files
+build/
+dist/
+*.apk
+local.properties
+
+# Sensitive files
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+
+# Logs
+*.log
+stderr*
+stdout*
+dist_err*
+dist_out*
+
+# IDE settings
+.idea/
+.vscode/
+models_data/

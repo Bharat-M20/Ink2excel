@@ -1,0 +1,155 @@
+{
+  "timestamp": "2026-11-22 22:04:27",
+  "total_auto_corrections": 12,
+  "total_incorrect_auto_corrections": 0,
+  "cases": [
+    {
+      "case_id": "case2_unruled_aligned",
+      "name": "Test Case 2: Unruled Aligned Table",
+      "baseline_char_acc": 1.0,
+      "new_char_acc": 1.0,
+      "baseline_exact_matches": 16,
+      "new_exact_matches": 16,
+      "total_cells": 16,
+      "auto_corrections_count": 0,
+      "incorrect_auto_corrections": 0,
+      "uncertain_cells_count": 1,
+      "corrections": []
+    },
+    {
+      "case_id": "case3_financial_records",
+      "name": "Test Case 3: Financial Records Table",
+      "baseline_char_acc": 0.9095238095238096,
+      "new_char_acc": 0.972,
+      "baseline_exact_matches": 14,
+      "new_exact_matches": 22,
+      "total_cells": 25,
+      "auto_corrections_count": 12,
+      "incorrect_auto_corrections": 0,
+      "uncertain_cells_count": 2,
+      "corrections": [
+        {
+          "row": 1,
+          "col": 0,
+          "original_ocr": "1510312026",
+          "corrected": "15/03/2026",
+          "expected": "15/03/2026",
+          "is_correct": true,
+          "reason": "Corrected OCR misrecognition of date slashes '/' transcribed as '1' -> '15/03/2026'"
+        },
+        {
+          "row": 1,
+          "col": 2,
+          "original_ocr": "s1250.50",
+          "corrected": "$1250.50",
+          "expected": "$1250.50",
+          "is_correct": true,
+          "reason": "Corrected leading letter 's' to '$' based on currency context -> '$1250.50'"
+        },
+        {
+          "row": 1,
+          "col": 4,
+          "original_ocr": "paid",
+          "corrected": "Paid",
+          "expected": "Paid",
+          "is_correct": true,
+          "reason": "Normalized case to canonical status 'Paid'"
+        },
+        {
+          "row": 2,
+          "col": 0,
+          "original_ocr": "2210312026",
+          "corrected": "22/03/2026",
+          "expected": "22/03/2026",
+          "is_correct": true,
+          "reason": "Corrected OCR misrecognition of date slashes '/' transcribed as '1' -> '22/03/2026'"
+        },
+        {
+          "row": 2,
+          "col": 2,
+          "original_ocr": "$450,000",
+          "corrected": "$450.00",
+          "expected": "$450.00",
+          "is_correct": true,
+          "reason": "Normalized 3-zero decimal artifact to standard 2 decimal places -> '$450.00'"
+        },
+        {
+          "row": 2,
+          "col": 3,
+          "original_ocr": "45.000",
+          "corrected": "45.00",
+          "expected": "45.00",
+          "is_correct": true,
+          "reason": "Normalized 3-zero decimal artifact to standard 2 decimal places -> '45.00'"
+        },
+        {
+          "row": 2,
+          "col": 4,
+          "original_ocr": "pending",
+          "corrected": "Pending",
+          "expected": "Pending",
+          "is_correct": true,
+          "reason": "Normalized case to canonical status 'Pending'"
+        },
+        {
+          "row": 3,
+          "col": 0,
+          "original_ocr": "0510412026",
+          "corrected": "05/04/2026",
+          "expected": "05/04/2026",
+          "is_correct": true,
+          "reason": "Corrected OCR misrecognition of date slashes '/' transcribed as '1' -> '05/04/2026'"
+        },
+        {
+          "row": 3,
+          "col": 4,
+          "original_ocr": "paid",
+          "corrected": "Paid",
+          "expected": "Paid",
+          "is_correct": true,
+          "reason": "Normalized case to canonical status 'Paid'"
+        },
+        {
+          "row": 4,
+          "col": 0,
+          "original_ocr": "1810412026",
+          "corrected": "18/04/2026",
+          "expected": "18/04/2026",
+          "is_correct": true,
+          "reason": "Corrected OCR misrecognition of date slashes '/' transcribed as '1' -> '18/04/2026'"
+        },
+        {
+          "row": 4,
+          "col": 2,
+          "original_ocr": "5320.75",
+          "corrected": "$320.75",
+          "expected": "$320.75",
+          "is_correct": true,
+          "reason": "Corrected leading digit '5' to '$' based on currency column context and stroke geometry -> '$320.75'"
+        },
+        {
+          "row": 4,
+          "col": 4,
+          "original_ocr": "approved",
+          "corrected": "Approved",
+          "expected": "Approved",
+          "is_correct": true,
+          "reason": "Normalized case to canonical status 'Approved'"
+        }
+      ]
+    },
+    {
+      "case_id": "case4_difficult_handwriting",
+      "name": "Test Case 4: Difficult Handwriting & Uneven Spacing",
+      "baseline_char_acc": 0.8957589285714286,
+      "new_char_acc": 0.9061755952380952,
+      "baseline_exact_matches": 10,
+      "new_exact_matches": 10,
+      "total_cells": 16,
+      "auto_corrections_count": 0,
+      "incorrect_auto_corrections": 0,
+      "uncertain_cells_count": 6,
+      "corrections": []
+    }
+  ]
+}

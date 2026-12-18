@@ -1,0 +1,40 @@
+{
+  "id": "case4_difficult_handwriting",
+  "name": "Test Case 4: Difficult Handwriting & Uneven Spacing",
+  "description": "Challenging cursive handwriting, irregular cell spacing, leading zeros, and mixed alphanumeric codes.",
+  "expected_mode": "ruled",
+  "expected_rows": 4,
+  "expected_cols": 4,
+  "headers": [
+    "Code",
+    "Batch",
+    "Serial",
+    "Remarks"
+  ],
+  "grid": [
+    [
+      "Code",
+      "Batch",
+      "Serial",
+      "Remarks"
+    ],
+    [
+      "SKU-902B",
+      "Lot 12",
+      "00481",
+      "Urgent"
+    ],
+    [
+      "A14-X9",
+      "Lot 07",
+      "00923",
+      "Rework"
+    ],
+    [
+      "Z7-Delta",
+      "Lot 3",
+      "01045",
+      "Passed"
+    ]
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "id": "case3_financial_records",
+  "name": "Test Case 3: Financial Records Table",
+  "description": "Ruled financial table containing dates, multi-digit decimals, currency symbols, and status flags.",
+  "expected_mode": "ruled",
+  "expected_rows": 5,
+  "expected_cols": 5,
+  "headers": [
+    "Date",
+    "Description",
+    "Amount",
+    "Tax",
+    "Status"
+  ],
+  "grid": [
+    [
+      "Date",
+      "Description",
+      "Amount",
+      "Tax",
+      "Status"
+    ],
+    [
+      "15/03/2026",
+      "Consulting",
+      "$1250.50",
+      "125.05",
+      "Paid"
+    ],
+    [
+      "22/03/2026",
+      "Hardware",
+      "$450.00",
+      "45.00",
+      "Pending"
+    ],
+    [
+      "05/04/2026",
+      "Software",
+      "$89.99",
+      "9.00",
+      "Paid"
+    ],
+    [
+      "18/04/2026",
+      "Support",
+      "$320.75",
+      "32.08",
+      "Approved"
+    ]
+  ]
+}

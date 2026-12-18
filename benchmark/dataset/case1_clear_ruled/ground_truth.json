@@ -1,0 +1,40 @@
+{
+  "id": "case1_clear_ruled",
+  "name": "Test Case 1: Clear Ruled Table",
+  "description": "Clear ruled table with crisp borders, distinct header row, and clean handwriting.",
+  "expected_mode": "ruled",
+  "expected_rows": 4,
+  "expected_cols": 4,
+  "headers": [
+    "Item",
+    "Qty",
+    "Price",
+    "Total"
+  ],
+  "grid": [
+    [
+      "Item",
+      "Qty",
+      "Price",
+      "Total"
+    ],
+    [
+      "Pencil",
+      "20",
+      "1.50",
+      "30.00"
+    ],
+    [
+      "Notebook",
+      "5",
+      "4.00",
+      "20.00"
+    ],
+    [
+      "Eraser",
+      "10",
+      "0.75",
+      "7.50"
+    ]
+  ]
+}

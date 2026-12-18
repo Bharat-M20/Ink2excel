@@ -1,0 +1,179 @@
+{
+  "test_case": "case4_difficult_handwriting",
+  "timestamp": "2026-11-22 21:22:15",
+  "comparison": {
+    "baseline_char_accuracy": 0.8958,
+    "new_char_accuracy": 0.9061755952380952,
+    "baseline_exact_matches": "10/16 (62.5%)",
+    "new_exact_matches": "10/16 (62.5%)",
+    "baseline_uncertain_cells_flagged": 1,
+    "new_uncertain_cells_flagged": 6,
+    "baseline_uncertainty_recall": "16.7%",
+    "new_uncertainty_recall": "100.0%",
+    "baseline_time_seconds": 136.05,
+    "new_time_seconds": 173.19276595115662,
+    "original_crops_preserved_rate": "16/16"
+  },
+  "cells": [
+    {
+      "row": 0,
+      "col": 0,
+      "expected": "Code",
+      "predicted": "code",
+      "confidence": 0.77,
+      "is_uncertain": false,
+      "warning": "",
+      "has_original_crop": true
+    },
+    {
+      "row": 0,
+      "col": 1,
+      "expected": "Batch",
+      "predicted": "batch",
+      "confidence": 0.89,
+      "is_uncertain": false,
+      "warning": "",
+      "has_original_crop": true
+    },
+    {
+      "row": 0,
+      "col": 2,
+      "expected": "Serial",
+      "predicted": "serial",
+      "confidence": 0.901,
+      "is_uncertain": false,
+      "warning": "",
+      "has_original_crop": true
+    },
+    {
+      "row": 0,
+      "col": 3,
+      "expected": "Remarks",
+      "predicted": "remarks",
+      "confidence": 0.894,
+      "is_uncertain": false,
+      "warning": "",
+      "has_original_crop": true
+    },
+    {
+      "row": 1,
+      "col": 0,
+      "expected": "SKU-902B",
+      "predicted": "sku-80213",
+      "confidence": 0.823,
+      "is_uncertain": true,
+      "warning": "",
+      "has_original_crop": true
+    },
+    {
+      "row": 1,
+      "col": 1,
+      "expected": "Lot 12",
+      "predicted": "lot 12",
+      "confidence": 0.967,
+      "is_uncertain": false,
+      "warning": "",
+      "has_original_crop": true
+    },
+    {
+      "row": 1,
+      "col": 2,
+      "expected": "00481",
+      "predicted": "00481",
+      "confidence": 0.97,
+      "is_uncertain": false,
+      "warning": "",
+      "has_original_crop": true
+    },
+    {
+      "row": 1,
+      "col": 3,
+      "expected": "Urgent",
+      "predicted": "urgent",
+      "confidence": 0.89,
+      "is_uncertain": false,
+      "warning": "",
+      "has_original_crop": true
+    },
+    {
+      "row": 2,
+      "col": 0,
+      "expected": "A14-X9",
+      "predicted": "a14-xx9",
+      "confidence": 0.728,
+      "is_uncertain": true,
+      "warning": "",
+      "has_original_crop": true
+    },
+    {
+      "row": 2,
+      "col": 1,
+      "expected": "Lot 07",
+      "predicted": "loto 7",
+      "confidence": 0.652,
+      "is_uncertain": true,
+      "warning": "",
+      "has_original_crop": true
+    },
+    {
+      "row": 2,
+      "col": 2,
+      "expected": "00923",
+      "predicted": "000923",
+      "confidence": 0.858,
+      "is_uncertain": true,
+      "warning": "Serial length anomaly: expected 5 digits based on column pattern, got 6 ('000923')",
+      "has_original_crop": true
+    },
+    {
+      "row": 2,
+      "col": 3,
+      "expected": "Rework",
+      "predicted": "rework",
+      "confidence": 0.875,
+      "is_uncertain": false,
+      "warning": "",
+      "has_original_crop": true
+    },
+    {
+      "row": 3,
+      "col": 0,
+      "expected": "Z7-Delta",
+      "predicted": "27-Delta",
+      "confidence": 0.838,
+      "is_uncertain": true,
+      "warning": "Alphanumeric code flagged for review: marginal confidence (0.84)",
+      "has_original_crop": true
+    },
+    {
+      "row": 3,
+      "col": 1,
+      "expected": "Lot 3",
+      "predicted": "lotz",
+      "confidence": 0.868,
+      "is_uncertain": true,
+      "warning": "Batch format anomaly: expected numeric suffix ('Lot <number>'), got 'lotz'",
+      "has_original_crop": true
+    },
+    {
+      "row": 3,
+      "col": 2,
+      "expected": "01045",
+      "predicted": "01045",
+      "confidence": 0.967,
+      "is_uncertain": false,
+      "warning": "",
+      "has_original_crop": true
+    },
+    {
+      "row": 3,
+      "col": 3,
+      "expected": "Passed",
+      "predicted": "passed",
+      "confidence": 0.988,
+      "is_uncertain": false,
+      "warning": "",
+      "has_original_crop": true
+    }
+  ]
+}

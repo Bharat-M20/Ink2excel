@@ -1,0 +1,77 @@
+{
+  "phase": "8D",
+  "overall": {
+    "count": 65,
+    "exact_matches": 65,
+    "exact_rate_pct": 100.0,
+    "char_acc_pct": 100.0,
+    "word_acc_pct": 100.0
+  },
+  "categories": {
+    "Dates": {
+      "count": 10,
+      "exact_matches": 10,
+      "exact_rate_pct": 100.0,
+      "char_acc_pct": 100.0,
+      "word_acc_pct": 100.0
+    },
+    "Decimals": {
+      "count": 17,
+      "exact_matches": 17,
+      "exact_rate_pct": 100.0,
+      "char_acc_pct": 100.0,
+      "word_acc_pct": 100.0
+    },
+    "Numeric Values": {
+      "count": 6,
+      "exact_matches": 6,
+      "exact_rate_pct": 100.0,
+      "char_acc_pct": 100.0,
+      "word_acc_pct": 100.0
+    },
+    "Text": {
+      "count": 22,
+      "exact_matches": 22,
+      "exact_rate_pct": 100.0,
+      "char_acc_pct": 100.0,
+      "word_acc_pct": 100.0
+    },
+    "Status Fields": {
+      "count": 10,
+      "exact_matches": 10,
+      "exact_rate_pct": 100.0,
+      "char_acc_pct": 100.0,
+      "word_acc_pct": 100.0
+    }
+  },
+  "test_cases": [
+    {
+      "name": "Test Case 3: Financial Records",
+      "rows": 5,
+      "cols": 5,
+      "flagged_cells": 0,
+      "status": "PASS"
+    },
+    {
+      "name": "Sample B: Medical / Patient Records",
+      "rows": 4,
+      "cols": 5,
+      "flagged_cells": 0,
+      "status": "PASS"
+    },
+    {
+      "name": "Sample C: Inventory & Order Dispatch",
+      "rows": 4,
+      "cols": 5,
+      "flagged_cells": 0,
+      "status": "PASS"
+    },
+    {
+      "name": "Sample D: Validation Stress (Flagged Anomalies)",
+      "rows": 5,
+      "cols": 4,
+      "flagged_cells": 4,
+      "status": "PASS (4/4 Anomaly Flags Raised)"
+    }
+  ]
+}

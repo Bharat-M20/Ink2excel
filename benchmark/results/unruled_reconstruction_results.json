@@ -1,0 +1,84 @@
+{
+  "phase": "8C",
+  "summary": {
+    "total_samples": 5,
+    "row_accuracy_pct": 100.0,
+    "column_accuracy_pct": 100.0,
+    "cells_assigned_wrong_col": 0,
+    "missing_cells": 0,
+    "extra_cells": 0,
+    "avg_processing_time_ms": 11.64
+  },
+  "samples": [
+    {
+      "name": "Test Case 2: Aligned Staff Directory",
+      "expected_rows": 4,
+      "detected_rows": 4,
+      "rows_correct": true,
+      "expected_cols": 4,
+      "detected_cols": 4,
+      "cols_correct": true,
+      "cells_wrong_col": 0,
+      "missing_cells": 0,
+      "extra_cells": 0,
+      "total_cells": 16,
+      "processing_time_ms": 26.91
+    },
+    {
+      "name": "Sample 2: Multi-Word Values Table",
+      "expected_rows": 4,
+      "detected_rows": 4,
+      "rows_correct": true,
+      "expected_cols": 4,
+      "detected_cols": 4,
+      "cols_correct": true,
+      "cells_wrong_col": 0,
+      "missing_cells": 0,
+      "extra_cells": 0,
+      "total_cells": 16,
+      "processing_time_ms": 8.55
+    },
+    {
+      "name": "Sample 3: Table with Missing / Empty Cells",
+      "expected_rows": 5,
+      "detected_rows": 5,
+      "rows_correct": true,
+      "expected_cols": 4,
+      "detected_cols": 4,
+      "cols_correct": true,
+      "cells_wrong_col": 0,
+      "missing_cells": 0,
+      "extra_cells": 0,
+      "total_cells": 20,
+      "processing_time_ms": 5.32
+    },
+    {
+      "name": "Sample 4: Wide Heading & Mixed Columns",
+      "expected_rows": 5,
+      "detected_rows": 5,
+      "rows_correct": true,
+      "expected_cols": 4,
+      "detected_cols": 4,
+      "cols_correct": true,
+      "cells_wrong_col": 0,
+      "missing_cells": 0,
+      "extra_cells": 0,
+      "total_cells": 20,
+      "processing_time_ms": 8.74
+    },
+    {
+      "name": "Sample 5: Irregular Handwriting Spacing",
+      "expected_rows": 4,
+      "detected_rows": 4,
+      "rows_correct": true,
+      "expected_cols": 4,
+      "detected_cols": 4,
+      "cols_correct": true,
+      "cells_wrong_col": 0,
+      "missing_cells": 0,
+      "extra_cells": 0,
+      "total_cells": 16,
+      "processing_time_ms": 8.68
+    }
+  ]
+}
