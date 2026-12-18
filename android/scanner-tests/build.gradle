@@ -1,0 +1,10 @@
+// Host-side tests of Android's exact scanner and workbook code using desktop ONNX natives.
+plugins { id 'java' }
+sourceSets.main.java {
+    srcDir '../app/src/main/java'
+    include '**/PageScanner.java', '**/Sheet.java', '**/LineReader.java', '**/Workbook.java', '**/DigitReader.java'
+}
+dependencies {
+    implementation "com.microsoft.onnxruntime:onnxruntime:$ortVersion"
+    testImplementation 'junit:junit:4.13.2'
+}

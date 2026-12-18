@@ -506,7 +506,6 @@ class ReviewWidget(QWidget):
                 if not pix.isNull():
                     scaled = pix.scaledToWidth(360, Qt.TransformationMode.SmoothTransformation)
                     self.lbl_doc_image.setPixmap(scaled)
-                    self.lbl_doc_image.setText("")
                     self.doc_preview_frame.setVisible(True)
                     self.btn_toggle_image.setText("✕ Hide Original Photo")
 
@@ -746,7 +745,6 @@ class ReviewWidget(QWidget):
             # Scale proportionally to fit preview label height (max 56px)
             scaled = pixmap.scaledToHeight(56, Qt.TransformationMode.SmoothTransformation)
             self.lbl_crop_image.setPixmap(scaled)
-            self.lbl_crop_image.setText("")
         else:
             self.lbl_crop_image.setPixmap(QPixmap())
             self.lbl_crop_image.setText("[No Crop Available]")
@@ -773,6 +771,7 @@ class ReviewWidget(QWidget):
         cell = self._current_table.cells[row][col]
 
         cell.text = new_text
+        cell.is_empty = not new_text
         cell.is_uncertain = False
         cell.validation_warning = ""
 
@@ -796,6 +795,7 @@ class ReviewWidget(QWidget):
         orig_text = cell.original_text if cell.original_text else cell.raw_text
 
         cell.text = orig_text
+        cell.is_empty = not orig_text
         self.txt_suggested.setText(orig_text)
 
         item = self.table_widget.item(row, col)
@@ -857,6 +857,16 @@ class ReviewWidget(QWidget):
         title_text = self.txt_title.text().strip()
         subtitle_text = self.txt_subtitle.text().strip()
 
+        # A corrected cell can have been classified as empty by the detector.
+        if self._current_table is not None:
+            for row, values in zip(self._current_table.cells, edited_matrix):
+                for cell, text in zip(row, values):
+                    if cell.text != text:
+                        cell.is_uncertain = False
+                        cell.validation_warning = ""
+                    cell.text = text
+                    cell.is_empty = not text
+
         if self._current_doc is not None:
             # Sync user's edits back into StructuredDocument
             if title_text:
@@ -874,13 +884,6 @@ class ReviewWidget(QWidget):
                     self._current_doc.subtitle.text = subtitle_text
             else:
                 self._current_doc.subtitle = None
-
-            # Sync table cells
-            if self._current_doc.table:
-                for r_idx, row in enumerate(self._current_doc.table.cells):
-                    for c_idx, cell in enumerate(row):
-                        if r_idx < len(edited_matrix) and c_idx < len(edited_matrix[r_idx]):
-                            cell.text = edited_matrix[r_idx][c_idx]
 
             self.save_requested.emit(self._current_doc)
         else:

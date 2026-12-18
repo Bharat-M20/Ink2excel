@@ -11,6 +11,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 from ink2excel.utils.paths import (
     get_app_root,
     get_user_documents_dir,
+    get_user_downloads_dir,
     get_default_output_dir,
     get_app_data_dir,
     get_models_dir,
@@ -30,7 +31,7 @@ def test_paths():
 
     out_dir = get_default_output_dir()
     assert out_dir.exists(), f"Output dir {out_dir} does not exist"
-    assert out_dir.name == "Ink2Excel"
+    assert out_dir == get_user_downloads_dir()
 
     data_dir = get_app_data_dir()
     assert data_dir.exists(), f"App data dir {data_dir} does not exist"

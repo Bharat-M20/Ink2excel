@@ -14,29 +14,9 @@ datas = [
     (str(PROJECT_ROOT / "ink2excel" / "resources"), "ink2excel/resources"),
 ]
 
-# Collect Transformers and Torch submodules
+# The desktop application runs the packaged ONNX model offline.
 hidden_imports = [
-    "transformers",
-    "transformers.models",
-    "transformers.models.trocr",
-    "transformers.models.trocr.processing_trocr",
-    "transformers.models.trocr.modeling_trocr",
-    "transformers.models.vit",
-    "transformers.models.vit.modeling_vit",
-    "transformers.models.vision_encoder_decoder",
-    "transformers.models.vision_encoder_decoder.modeling_vision_encoder_decoder",
-    "transformers.generation",
-    "transformers.generation.utils",
-    "transformers.generation.stopping_criteria",
-    "transformers.tokenization_utils",
-    "transformers.tokenization_utils_base",
-    "transformers.tokenization_utils_fast",
-    "torch",
-    "torch.nn",
-    "torch.nn.functional",
-    "torchvision",
-    "torchvision.transforms",
-    "torchvision.transforms.functional",
+    "onnxruntime",
     "PIL",
     "PIL.Image",
     "PIL.ImageDraw",
@@ -64,6 +44,7 @@ hidden_imports.extend(collect_submodules("ink2excel"))
 
 # Exclude unnecessary dev packages to optimize package size
 excludes = [
+    "torch", "torchvision", "transformers", "huggingface_hub",
     "pytest",
     "_pytest",
     "IPython",

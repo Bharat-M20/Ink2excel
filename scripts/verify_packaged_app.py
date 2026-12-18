@@ -4,7 +4,7 @@ Tests the compiled binary dist/Ink2Excel/Ink2Excel.exe directly:
 1. Initial launch and window check
 2. Graceful shutdown
 3. Clean restart (ensuring no leftover lock files or port issues)
-4. Missing model simulation (temporarily renaming models_data to test safety dialog)
+4. Missing model simulation (temporarily renaming OCR assets to test safety dialog)
 5. Model restoration and subsequent clean launch
 """
 
@@ -18,8 +18,8 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DIST_DIR = PROJECT_ROOT / "dist" / "Ink2Excel"
 EXE_PATH = DIST_DIR / "Ink2Excel.exe"
-MODELS_DIR = DIST_DIR / "models_data"
-TEMP_MODELS_BACKUP = DIST_DIR / "models_data_TEMP_BACKUP"
+MODELS_DIR = DIST_DIR / "_internal" / "ink2excel" / "resources" / "ocr"
+TEMP_MODELS_BACKUP = MODELS_DIR.with_name("ocr_TEMP_BACKUP")
 
 assert EXE_PATH.exists(), f"Executable not found at {EXE_PATH}"
 assert MODELS_DIR.exists(), f"Models dir not found at {MODELS_DIR}"
@@ -61,13 +61,13 @@ try:
 except subprocess.TimeoutExpired:
     proc2.kill()
 
-# Test 3: Missing Model Handling (Renaming models_data)
+# Test 3: Missing Model Handling (Renaming OCR assets)
 print("\n[Test 3/4] Testing Missing Model Safety Check...")
 try:
     MODELS_DIR.rename(TEMP_MODELS_BACKUP)
     print(f"  Temporarily moved {MODELS_DIR} -> {TEMP_MODELS_BACKUP}")
 
-    # Launch app without models_data
+    # Launch app without OCR assets
     proc3 = subprocess.Popen([str(EXE_PATH)], cwd=str(DIST_DIR), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     time.sleep(4)
     is_running3 = proc3.poll() is None
@@ -84,7 +84,7 @@ finally:
         if MODELS_DIR.exists():
             shutil.rmtree(MODELS_DIR)
         TEMP_MODELS_BACKUP.rename(MODELS_DIR)
-        print("  Restored models_data to original location.")
+        print("  Restored OCR assets to original location.")
 
 # Test 4: Final verification after model restored
 print("\n[Test 4/4] Final launch verification with restored model...")

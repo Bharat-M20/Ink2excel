@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt, QThread
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QMainWindow,
+    QComboBox,
     QWidget,
     QVBoxLayout,
     QHBoxLayout,
@@ -213,6 +214,11 @@ class MainWindow(QMainWindow):
 
         action_layout.addStretch()
 
+        self.layout_mode = QComboBox()
+        self.layout_mode.addItem("Table", None)
+        self.layout_mode.addItem("Notes · one row per line", "notes")
+        action_layout.addWidget(self.layout_mode)
+
         self.convert_btn = QPushButton("Convert to Excel")
         self.convert_btn.setDisabled(True)
         self.convert_btn.setToolTip("Upload an image to enable conversion")
@@ -260,22 +266,10 @@ class MainWindow(QMainWindow):
         if not self._loaded_image_path:
             return
 
-        # Pre-flight check: verify offline AI model is installed
-        from ink2excel.models.model_loader import ModelLoader
-        loader = ModelLoader.get_instance()
-        if not loader.is_model_installed():
-            model_path = loader.get_local_model_path()
-            QMessageBox.warning(
-                self,
-                "Offline AI Model Missing",
-                "The offline AI handwriting model could not be found:\n\n"
-                f"📁 Expected location:\n{model_path}\n\n"
-                "Setup instructions:\n"
-                "1. Place the 'models_data' folder in the same directory as Ink2Excel.exe,\n"
-                f"   or copy it to: {model_path.parent}\n"
-                "2. Ensure 'config.json' and model weight files are present.\n"
-                "3. Re-launch Ink2Excel to convert.",
-            )
+        from ink2excel.models.english_ocr import MODEL_PATH
+        if not MODEL_PATH.is_file():
+            QMessageBox.warning(self, "Offline model missing",
+                                "Reinstall Ink2Excel to restore the bundled English OCR model.")
             return
 
         # Switch to Processing view and hide bottom action bar
@@ -287,7 +281,7 @@ class MainWindow(QMainWindow):
         # Setup worker thread
         from ink2excel.core.conversion_pipeline import ConversionWorker
         self._conversion_thread = QThread()
-        self._worker = ConversionWorker(self._loaded_image_path)
+        self._worker = ConversionWorker(self._loaded_image_path, force_mode=self.layout_mode.currentData())
         self._worker.moveToThread(self._conversion_thread)
 
         self._conversion_thread.started.connect(self._worker.run)

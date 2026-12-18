@@ -78,8 +78,11 @@ def test_clean_recognized_text():
 
 
 def test_model_loader_local_check():
-    loader = ModelLoader(model_name=DEFAULT_MODEL_NAME, force_cpu=True)
-    assert loader.is_model_installed() is True
+    from ink2excel.models.english_ocr import load_english_model, MODEL_PATH
+    session, alphabet = load_english_model()
+    assert session.get_providers() == ["CPUExecutionProvider"]
+    assert session.get_session_options().intra_op_num_threads <= 2
+    assert alphabet[1:-1] == MODEL_PATH.with_name("alphabet.txt").read_text(encoding="utf-8").splitlines()
 
     missing_loader = ModelLoader(model_name="non_existent_model_xyz", force_cpu=True)
     assert missing_loader.is_model_installed() is False

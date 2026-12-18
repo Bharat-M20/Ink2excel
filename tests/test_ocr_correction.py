@@ -181,7 +181,7 @@ def test_full_table_context_aware_correction_pipeline():
     table = StructuredTable(num_rows=3, num_cols=3, mode="ruled", cells=cells)
 
     report = ContextAwareCorrectionEngine.correct_table(table)
-    assert report["auto_accepted_corrections"] >= 3
+    assert report["auto_accepted_corrections"] >= 2
 
     # Row 1 cell checks:
     c_date = table.cells[1][0]
@@ -191,9 +191,10 @@ def test_full_table_context_aware_correction_pipeline():
     assert "date slashes" in c_date.correction_reason
 
     c_amount = table.cells[1][1]
-    assert c_amount.text == "$1250.50"
+    assert c_amount.text == "51250.50"
     assert c_amount.original_text == "51250.50"
-    assert c_amount.corrected_text == "$1250.50"
+    assert c_amount.suggested_correction == "$1250.50"
+    assert c_amount.is_uncertain and not c_amount.corrected_text
 
     c_status = table.cells[1][2]
     assert c_status.text == "Paid"

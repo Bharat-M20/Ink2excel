@@ -1,25 +1,40 @@
-# Ink2Excel — Offline Handwriting to Excel Desktop Application
+# Ink2Excel
 
-Ink2Excel is a production-quality Windows desktop application designed to convert photographs or scanned images of handwritten tables into structured Microsoft Excel spreadsheets (`.xlsx`).
+Read handwritten English and numbers from photos, check the values against the page, and save an editable Excel workbook. Both Android and desktop run recognition locally.
 
-Designed specifically for non-technical users, it requires no cloud services, no API keys, and no subscriptions. All document analysis and handwriting recognition occur 100% locally and offline on your computer.
+## Android
 
----
+[Download the test APK](Ink2Excel.apk) · [Installation and build guide](android/README_ANDROID.md)
 
-## Key Features
+Open the app, take or choose a photo, then select **Table** for grids or aligned columns, or **Notes** for one row per line. Tap **Read handwriting**, review the result, then tap **Save Excel file**. The native app works without a computer or local server.
 
-- **100% Offline & Private**: No images, extracted data, or documents are ever uploaded to external servers.
-- **Simple, Intuitive Interface**: Drag and drop an image, click **Convert to Excel**, and view your spreadsheet.
-- **Automatic Output Management**: Converted files are neatly organized in `Documents/Ink2Excel` with clean timestamped filenames.
-- **Zero Terminal Distractions**: Designed with clear dialogs and readable UI so non-technical users never see command prompts or cryptic error codes.
+## Desktop
 
----
+From a Windows PowerShell prompt in the repository, use Python 3.11 or 3.12.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-desktop.txt
+.\.venv\Scripts\python.exe run.py
+```
+
+Choose a photo and the layout, then click **Convert to Excel**. Check the original crops and edit cells before saving. Workbooks go to Downloads when available. The default English recognizer is packaged with the repository. Legacy TrOCR weights are optional.
+
+## Recognition checks
+
+The four generated table examples in this repository contain 73 cells. The desktop pipeline matched 72 and the Android scanner on the host JVM matched 71, including numeric formatting. Real handwriting is more difficult. In a separate check on 20 handwritten lines from the [IAM line test set](https://huggingface.co/datasets/Teklia/IAM-line), the Android scanner made 135 character edits across 785 letters and digits, ignoring case, spaces and punctuation. These small samples do not predict accuracy on a particular page.
+
+Check amounts, dates, names and identifiers even when a cell has no warning. For long notes, review spaces between words. Images with merged cells or irregular alignment may need manual edits or a tighter crop.
+
+## Development
+
+Install requirements.txt for the complete desktop development environment. Run `python -m pytest` from the repository root. Windows packaging uses `python scripts/build_package.py` and the bundled recognition assets. See [model notices](ink2excel/resources/ocr/NOTICE.txt) for the sources and hashes. The optional Android digit model can be rebuilt with PyTorch 2.8, ONNX 1.18 and `python scripts/train_digits.py path/to/mnist.npz`.
 
 ## Project Structure
 
 ```
 INK2XL/
-├── .venv/                      # Python virtual environment
+├── android/                    # Native Android app and host scanner tests
 ├── requirements.txt            # Project dependencies
 ├── README.md                   # Documentation & setup guide
 ├── run.py                      # Application launcher
@@ -38,14 +53,15 @@ INK2XL/
 │   │   ├── table_detection.py  # Ruled & unruled table structure detection
 │   │   ├── handwriting_recognition.py # Offline OCR engine wrapper
 │   │   ├── table_reconstruction.py   # Row/column alignment & matrix assembly
-│   │   ├── data_validation.py  # Type inference, uncertainty tagging
+│   │   ├── mixed_content.py    # Type inference and validation
 │   │   └── conversion_pipeline.py    # Async worker & pipeline orchestrator
 │   │
 │   ├── export/                 # Output generators
 │   │   └── excel_generator.py  # OpenPyXL formatted workbook generation
 │   │
 │   ├── models/                 # Model management
-│   │   └── model_loader.py     # Local weights loading & offline verification
+│   │   ├── english_ocr.py      # Bundled PP-OCRv5 inference
+│   │   └── model_loader.py     # Optional legacy TrOCR weights
 │   │
 │   └── utils/                  # Cross-cutting utilities
 │       ├── paths.py            # Platform directories & safe path handling
@@ -56,53 +72,3 @@ INK2XL/
 ```
 
 ---
-
-## Setup and Installation
-
-### Prerequisites
-
-- Windows 10 or Windows 11 (64-bit)
-- Python 3.11 (installed at `C:\Users\Admin\AppData\Local\Programs\Python\Python311`)
-
-### 1. Activate Virtual Environment
-
-Open PowerShell in the project directory:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-*(If `.venv` is not yet created, create it via `python -m venv .venv`)*
-
-### 2. Install Dependencies
-
-```powershell
-pip install -r requirements.txt
-```
-
-### 3. Run the Application
-
-```powershell
-python run.py
-```
-
-### 4. Run Automated Tests
-
-```powershell
-pytest
-```
-
----
-
-## Development Phases
-
-- [x] **Phase 1: Project Architecture & PySide6 Foundation**
-- [x] **Phase 2: Image Upload, Drag-and-Drop, Preview & Validation**
-- [x] **Phase 3: OpenCV Preprocessing Pipeline & Image Enhancement**
-- [x] **Phase 4: Local Handwriting Recognition (TrOCR Offline)**
-- [x] **Phase 5: Ruled & Unruled Table Detection & Reconstruction**
-- [x] **Phase 6: Professional Excel File Generation (OpenPyXL)**
-- [x] **Phase 7: Interactive Review Screen & End-to-End Pipeline** *(Current)*
-- [ ] **Phase 8: End-to-End Real Document Testing & Optimization**
-- [ ] **Phase 9: Windows Packaging (PyInstaller Executable)**
-- [ ] **Phase 10: Clean-Environment Verification & Delivery**

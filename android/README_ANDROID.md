@@ -1,64 +1,33 @@
 # Ink2Excel for Android
 
-This guide explains how to run and use **Ink2Excel** on Android phones and tablets.
+## Try the app
 
----
+Download [Ink2Excel.apk](../Ink2Excel.apk) from this branch on an Android 7.0 or newer device. In the GitHub file view, use **Download raw file**. Open the APK in Downloads and follow Android’s installation prompts. Only install a build you trust. The APK uses a test signing key. Android may reject an update over a version signed with another key. Save any work before removing an older version.
 
-## Key Features on Android
+1. Open **Ink2Excel** from the launcher. Choose a photo or use the camera.
+2. Check the orientation. Use **Rotate** to put the writing upright.
+3. Select **Table** for a ruled grid or aligned columns. Select **Notes** to put each detected line in a separate Excel row.
+4. Tap **Read handwriting**. Compare the result with the photo. Tap any cell to see the original crop and edit the value. Yellow marks uncertain readings. Errors can also occur in unmarked cells.
+5. For clearly separated whole numbers, tap **Try as whole number**. Inspect the suggestion, tap **Use** if correct, then **Confirm**. This option can omit decimal points or signs. Use the regular editor for amounts, dates and mixed codes.
+6. Tap **Save Excel file**, choose a folder such as Downloads and save. Use **Open** with a spreadsheet viewer or **Share** to send a copy.
 
-- 📷 **Direct Photo Clicking (Camera)**: Tap the **"Take Photo (Camera)"** button to immediately open your phone's rear camera shutter and snap a photo of any handwritten table, ledger, or notebook.
-- 📁 **Gallery Upload**: Tap **"Choose from Gallery"** to select an existing photograph or scan from your phone's photo library.
-- ⚡ **Offline AI Pipeline**: Extracts document title, date, headers, rows, and cells using local handwriting intelligence.
-- 📱 **Touch Review & Edit**: Tap any cell directly on your phone touchscreen to make edits or corrections.
-- 📥 **Direct Android Downloads**: Tap **"Download Excel Spreadsheet (.xlsx)"** to automatically save the formatted Excel workbook straight into your Android device's standard **`Downloads`** folder (`/storage/emulated/0/Download`).
-- 📲 **Home Screen App Icon (PWA)**: Install it as a standalone Android app directly from Chrome or Samsung Internet.
+## Scope and privacy
 
----
+The app runs locally with bundled models. It requires no PC, network permission, server address, account, camera permission or access to the entire photo library. Android handles capture, file selection and saving. Selecting a cloud storage destination or sharing a workbook can send that file outside the device.
 
-## 3 Ways to Run Ink2Excel on Android
+Photograph one page straight on in even light. Crop out unrelated material before import. The scanner allows 600 cells per sheet. It estimates small rotations and uses spacing and grid lines to separate cells. Strong perspective, unevenly spaced columns, cursive, merged cells, torn pages, complex forms and faint writing may require manual correction. Always verify totals, identifiers and dates. Save before leaving the review screen.
 
-### Method 1: Instant Mobile Mode via Wi-Fi & QR Code (Recommended)
+## Build and test
 
-No installation or technical setup is needed on your Android phone:
+Use JDK 17 or 21, Android SDK platform 36 and build tools 35.0.0. Open the android folder in Android Studio or run the following from that directory. The Gradle wrapper downloads dependencies on the first build. Use gradlew.bat on Windows.
 
-1. **Start Mobile Mode**:
-   - In the Ink2Excel Windows app, click the **"📱 Android / Phone Mode"** button in the top bar.
-   - *Or from terminal:* run `python run.py --mobile`.
-2. **Connect from Android**:
-   - Ensure your Android phone is connected to the same Wi-Fi network (or your phone's mobile hotspot).
-   - Point your phone's camera at the QR code displayed on the screen, or open the URL shown (e.g., `http://192.168.0.100:8080`) in Google Chrome, Samsung Internet, or Firefox.
-3. **Scan & Convert**:
-   - Tap **"Take Photo (Camera)"** &rarr; point and snap a photo of the handwritten page.
-   - Tap **"Convert to Excel"** &rarr; watch the progress bar.
-   - Review the table and tap **"Download Excel Spreadsheet"**. The file is saved directly into your phone's **Downloads** folder.
-4. **Install as Android App Icon**:
-   - In Chrome, tap the 3 dots in the top-right corner &rarr; select **"Add to Home screen"** or **"Install app"**.
-   - Ink2Excel will appear with its own icon on your Android home screen and open full-screen just like a native app.
+```sh
+./gradlew :scanner-tests:test :app:testDebugUnitTest :app:assembleDebug
+./gradlew :app:assembleRelease :app:bundleRelease
+```
 
----
+The scanner tests execute the same Java segmentation, inference and spreadsheet code on a desktop JVM. Robolectric tests exercise Android 15 UI flows. The tests use the models under ink2excel/resources/ocr and the examples under benchmark/dataset from the parent repository. The test workbooks are under scanner-tests/build/test-sheets.
 
-### Method 2: Standalone Native Android APK (Android Studio)
+A Play release needs the developer’s signing setup, physical-device checks, listing and policy declarations, and Play Console submission. Keep the upload key private. The unsigned release bundle is built under app/build/outputs/bundle/release.
 
-For developers or organizations wanting to distribute a standalone APK:
-
-1. Open **Android Studio**.
-2. Select **Open an Existing Project** and choose the `android/` directory.
-3. The project includes:
-   - `AndroidManifest.xml` with `android.permission.CAMERA` and storage permissions.
-   - `MainActivity.java` with a custom `WebChromeClient` providing native camera intent integration and `DownloadManager` for automatic Downloads directory placement.
-4. Build APK: Select **Build &rarr; Build Bundle(s) / APK(s) &rarr; Build APK(s)**.
-5. Transfer the generated `app-release.apk` to your phone and tap to install.
-
----
-
-### Method 3: Direct On-Device Execution with Termux
-
-To run Python and OCR entirely on your Android phone without needing a host computer:
-
-1. Install **Termux** from F-Droid ([f-droid.org/packages/com.termux/](https://f-droid.org/packages/com.termux/)).
-2. Copy the Ink2Excel project to your device.
-3. Open Termux and run:
-   ```bash
-   bash android/setup_termux.sh
-   ```
-4. Open Chrome on your phone and browse to `http://127.0.0.1:8080`.
+The older browser server and Termux scripts are separate tools. They are unnecessary for the Android APK.

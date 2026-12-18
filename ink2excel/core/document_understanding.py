@@ -9,7 +9,7 @@ Orchestrates the complete 16-stage document understanding system:
 6. Table Region Detection (Single or multiple table bounding boxes)
 7. Column Header Recognition (Row 0 extracted and interpreted)
 8. Row & Cell Segmentation (Coordinate mapping, ink bounding, original crop preservation)
-9. Handwriting Recognition (Offline TrOCR with decoder KV caching and multithreading)
+9. Handwriting Recognition (Offline English handwriting recognition)
 10. Context-Aware OCR Correction (Semantic dictionary, regex typo repair, suggestions)
 11. Column Type Inference (Interprets standard & unfamiliar columns via hybrid analysis)
 12. Table Reconstruction (Strict structural integrity without drift)
@@ -41,7 +41,9 @@ from ink2excel.core.document_layout import (
 from ink2excel.core.handwriting_recognition import HandwritingRecognitionService
 from ink2excel.core.mixed_content import ContextualTableValidator, ColumnSemanticType
 from ink2excel.core.ocr_correction import ContextAwareCorrectionEngine
-from ink2excel.models.model_loader import ModelLoader
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from ink2excel.models.model_loader import ModelLoader
 from ink2excel.utils.logging_config import setup_logging
 
 logger = setup_logging()
@@ -175,10 +177,10 @@ class IntelligentDocumentPipeline:
 
     def __init__(
         self,
-        model_loader: Optional[ModelLoader] = None,
+        model_loader: Optional["ModelLoader"] = None,
         recognition_service: Optional[HandwritingRecognitionService] = None,
     ) -> None:
-        self.loader = model_loader or ModelLoader.get_instance()
+        self.loader = model_loader
         self.recognition_service = recognition_service or HandwritingRecognitionService(model_loader=self.loader)
         self.layout_analyzer = DocumentLayoutAnalyzer()
         self.table_detector = TableDetector()
@@ -323,7 +325,7 @@ class IntelligentDocumentPipeline:
         timings["7_8_cell_segmentation_ms"] = round((time.perf_counter() - t0) * 1000, 2)
 
         # -------------------------------------------------------------
-        # STAGE 9: Handwriting Recognition (Batched TrOCR CPU)
+        # STAGE 9: Handwriting Recognition (Offline OCR)
         # -------------------------------------------------------------
         _notify(55, f"Stage 9/16: Reading {len(cell_crops_to_infer)} handwritten cells with local AI...")
         t0 = time.perf_counter()
@@ -378,7 +380,8 @@ class IntelligentDocumentPipeline:
         structured_table.column_understandings = column_understandings
 
         # Apply Context-Aware OCR Correction Engine
-        ContextAwareCorrectionEngine.correct_table(structured_table)
+        if table_layout.mode != "notes":
+            ContextAwareCorrectionEngine.correct_table(structured_table)
         timings["10_11_correction_and_semantics_ms"] = round((time.perf_counter() - t0) * 1000, 2)
 
         # -------------------------------------------------------------

@@ -525,8 +525,6 @@ class ContextAwareCorrectionEngine:
             # Trailing '13' where uppercase 'B' was split in cursive
             if raw.lower().endswith("13") and raw.lower().startswith("sku-"):
                 cand_text = raw[:-2].upper() + "B"
-                # If middle has '802' vs '902'
-                cand_text = cand_text.replace("802", "902")
                 score = 0.72
                 candidates.append(CorrectionCandidate(
                     candidate_text=cand_text,
@@ -588,7 +586,12 @@ class ContextAwareCorrectionEngine:
         best_cand = max(candidates, key=lambda c: c.confidence)
 
         # Safety Check: Auto-Accept vs. Suggestion
-        if best_cand.confidence >= AUTO_ACCEPT_THRESHOLD:
+        # Never change a valid amount by guessing that a leading 5 was a currency
+        # symbol or a thousands separator was a decimal point.
+        ambiguous_amount = column_type == ColumnSemanticType.AMOUNT and bool(
+            re.fullmatch(r"[$€£₹¥]?[0-9][0-9,.]*", orig_text.strip())
+        )
+        if best_cand.confidence >= AUTO_ACCEPT_THRESHOLD and not ambiguous_amount:
             # Auto-accepted high confidence correction
             cell.corrected_text = best_cand.candidate_text
             cell.text = best_cand.candidate_text

@@ -1,0 +1,5 @@
+*.onnx binary
+*.apk binary
+android/gradlew text eol=lf
+android/gradlew.bat text eol=crlf
+ink2excel/resources/ocr/alphabet.txt text eol=lf

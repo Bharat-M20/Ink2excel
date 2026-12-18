@@ -244,6 +244,22 @@ class DocumentLayoutAnalyzer:
 
         has_lines, h_lines, v_lines = self.detector._extract_lines(inv_bin)
 
+        if force_mode == "notes":
+            # Keep each writing line together, even if the words are far apart.
+            h, w = inv_bin.shape
+            count = np.count_nonzero(inv_bin, axis=1)
+            rows = np.flatnonzero((count >= max(2, w // 500)) & (count < .65 * w))
+            cells = []
+            for group in np.split(rows, np.flatnonzero(np.diff(rows) > max(4, h // 140)) + 1):
+                if len(group) < 4:
+                    continue
+                top = max(0, int(group[0])-2)
+                bottom = min(h, int(group[-1])+3)
+                cells.append(CellInfo(len(cells), 0, BoundingBox(0, top, w, bottom-top)))
+            if not cells:
+                raise ValueError("No handwriting lines found. Try a clearer photo.")
+            return DocumentLayout(mode="notes", table_layout=TableLayout("notes", len(cells), 1, cells))
+
         mode = force_mode
         if mode is None:
             mode = "ruled" if has_lines else "unruled"

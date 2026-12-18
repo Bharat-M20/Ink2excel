@@ -1,22 +1,11 @@
-# Ink2Excel - Offline Handwriting to Excel Desktop Application
-# Core UI
-PySide6>=6.6.0
+-r requirements-desktop.txt
 
-# Image Processing (Phase 3+)
-opencv-python>=4.8.0
-pillow>=10.0.0
-numpy>=1.24.0
-
-# Local AI Inference & Transformers (Phase 4+)
-# Note: For PyTorch on Windows CPU, see installation instructions in README.md
+# Optional TrOCR engine and its development tests
 torch>=2.1.0
 torchvision>=0.16.0
-transformers>=4.35.0
+transformers>=4.35.0,<5
 huggingface_hub>=0.19.0
 
-# Excel File Generation (Phase 6+)
-openpyxl>=3.1.2
-
-# Testing & Packaging
+# Tests and packaging
 pytest>=7.4.0
 pyinstaller>=6.3.0

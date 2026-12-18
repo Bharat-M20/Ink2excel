@@ -1,0 +1,12 @@
+English PP-OCRv5 mobile recognizer (en_PP-OCRv5_rec_mobile), PaddleOCR
+https://github.com/PaddlePaddle/PaddleOCR
+ONNX export from RapidAI/RapidOCR v3.10.0, packaged without modification.
+https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/en_PP-OCRv5_rec_mobile.onnx
+SHA-256 c3461add59bb4323ecba96a492ab75e06dda42467c9e3d0c18db5d1d21924be8
+Apache License 2.0, see LICENSE.
+alphabet.txt contains the UTF-8 character dictionary extracted from english.onnx.
+digits.onnx is a separate whole-number review aid trained using scripts/train_digits.py
+with the MNIST training split (Yann LeCun, Corinna Cortes and Christopher J.C. Burges).
+Dataset source https://storage.googleapis.com/tensorflow/tf-keras-datasets/mnist.npz
+Dataset SHA-256 731c5ac602752760c8e48fbffcf8c3b850d9dc2a2aedcf2cc48468fc17b673d1
+digits.onnx SHA-256 ec279aa430af8a26f93867a6396827a9d5d47bdff87814e232fb8c1c0289b3f4

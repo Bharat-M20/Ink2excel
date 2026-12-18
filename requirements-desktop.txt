@@ -1,0 +1,8 @@
+# Desktop app and optional local browser interface
+PySide6>=6.6.0
+opencv-python>=4.8.0
+pillow>=10.0.0
+qrcode>=7.4
+numpy>=1.24.0
+onnxruntime>=1.20,<2
+openpyxl>=3.1.2

@@ -110,8 +110,8 @@ def sanitize_cell_value(val: Any) -> Tuple[Any, str]:
     # 4. Pure decimals: e.g. "12.50", "-3.14"
     if re.fullmatch(r"^-?\d+\.\d+$", text):
         parts = text.split(".")
-        if len(parts[0]) <= 12:
-            return float(text), "#,##0.00"
+        if len(parts[0].lstrip("-")) + len(parts[1]) <= 15:
+            return float(text), "#,##0." + "0" * max(2, len(parts[1]))
         return text, "@"
 
     # Default fallback: safe text
@@ -158,6 +158,7 @@ class ExcelGenerator:
 
         # 2. Extract matrix data and semantic metadata
         matrix: List[List[CellInfo]] = []
+        has_headers = getattr(table_input, "mode", None) != "notes"
         is_doc = isinstance(table_input, StructuredDocument)
         is_structured = isinstance(table_input, StructuredTable)
 
@@ -246,6 +247,7 @@ class ExcelGenerator:
             ws.cell(row=current_row, column=1, value=doc_title.text)
             ws.row_dimensions[current_row].height = 32
             t_cell = ws.cell(row=current_row, column=1)
+            t_cell.data_type = "s"
             t_cell.font = Font(name=FONT_FAMILY, size=14, bold=True, color="1E3A8A")
             t_cell.alignment = Alignment(horizontal="left", vertical="center")
             if highlight_uncertain and doc_title.is_uncertain:
@@ -257,6 +259,7 @@ class ExcelGenerator:
                 ws.cell(row=current_row, column=1, value=doc_subtitle.text)
                 ws.row_dimensions[current_row].height = 20
                 s_cell = ws.cell(row=current_row, column=1)
+                s_cell.data_type = "s"
                 s_cell.font = Font(name=FONT_FAMILY, size=10, italic=True, color="64748B")
                 s_cell.alignment = Alignment(horizontal="left", vertical="center")
                 if highlight_uncertain and doc_subtitle.is_uncertain:
@@ -291,6 +294,9 @@ class ExcelGenerator:
 
                 val, num_format = sanitize_cell_value(cell_text)
                 excel_cell.value = val
+                if isinstance(val, str):
+                    # OCR results and user edits are literal data, including leading "=".
+                    excel_cell.data_type = "s"
                 excel_cell.number_format = num_format
 
                 # Track column width
@@ -298,9 +304,9 @@ class ExcelGenerator:
                 col_max_lengths[excel_col] = max(col_max_lengths[excel_col], str_len)
 
                 # Format Header Row
-                if r_idx == 0:
+                if r_idx == 0 and has_headers:
                     excel_cell.font = font_header
-                    excel_cell.fill = fill_header
+                    excel_cell.fill = fill_uncertain if highlight_uncertain and is_uncertain else fill_header
                     excel_cell.alignment = align_header
                     excel_cell.border = border_header
 
@@ -317,8 +323,6 @@ class ExcelGenerator:
                     cell_type = getattr(cell_obj, "semantic_type", "") if cell_obj else ""
                     if cell_type in ("amount", "quantity") or isinstance(val, (int, float)):
                         excel_cell.alignment = align_right
-                        if cell_type == "amount" and isinstance(val, (int, float)):
-                            excel_cell.number_format = "$#,##0.00"
                     elif cell_type in ("date", "status", "phone", "percentage"):
                         excel_cell.alignment = align_center
                     elif cell_type == "identifier":
@@ -335,12 +339,12 @@ class ExcelGenerator:
             ws.column_dimensions[col_letter].width = adjusted_width
 
         # 7. Freeze header row if more than 1 row exists
-        if num_rows > 1:
+        if has_headers and num_rows > 1:
             ws.freeze_panes = f"A{table_start_row + 1}"
 
         # 8. Add auto-filter to header row if multiple rows exist
         last_table_row = table_start_row + num_rows - 1
-        if num_rows > 1 and num_cols > 0:
+        if has_headers and num_rows > 1 and num_cols > 0:
             last_col_letter = get_column_letter(num_cols)
             ws.auto_filter.ref = f"A{table_start_row}:{last_col_letter}{last_table_row}"
 
@@ -349,6 +353,7 @@ class ExcelGenerator:
         if doc_footer is not None and bool(doc_footer.text):
             ws.row_dimensions[current_footer_row].height = 24
             f_cell = ws.cell(row=current_footer_row, column=1, value=doc_footer.text)
+            f_cell.data_type = "s"
             f_cell.font = Font(name=FONT_FAMILY, size=10, bold=True, color="0F172A")
             f_cell.border = Border(
                 top=Side(style="thin", color=COLOR_HEADER_BORDER),
@@ -366,6 +371,7 @@ class ExcelGenerator:
                     continue
                 ws.row_dimensions[current_footer_row].height = 20
                 n_cell = ws.cell(row=current_footer_row, column=1, value=note.text)
+                n_cell.data_type = "s"
                 n_cell.font = Font(name=FONT_FAMILY, size=9, italic=True, color="64748B")
                 n_cell.alignment = Alignment(horizontal="left", vertical="center")
                 if highlight_uncertain and note.is_uncertain:

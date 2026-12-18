@@ -342,7 +342,7 @@ MOBILE_HTML = """<!DOCTYPE html>
     <div id="progressSection" class="card">
       <div class="spinner"></div>
       <div class="progress-title" id="progressStatus">Reading Document Structure...</div>
-      <div class="progress-detail" id="progressStage">Applying local TrOCR intelligence</div>
+      <div class="progress-detail" id="progressStage">Applying offline English OCR</div>
     </div>
 
     <!-- Screen 4: Interactive Review & Excel Download -->
@@ -466,7 +466,7 @@ MOBILE_HTML = """<!DOCTYPE html>
       const stages = [
         ["Assessing Image Quality...", "Checking sharpness, lighting, and orientation"],
         ["Detecting Table Grid...", "Locating table boundary, rows, and columns"],
-        ["Recognizing Handwriting...", "Transcribing text with local TrOCR intelligence"],
+        ["Recognizing Handwriting...", "Transcribing text with offline English OCR"],
         ["Reconstructing Table...", "Aligning headers, validating dates and numbers"]
       ];
       let stageIdx = 0;
@@ -906,11 +906,11 @@ class MobileServer:
         # Asynchronously warm up the offline handwriting recognition model in background
         def _warmup_model():
             try:
-                from ink2excel.models.model_loader import ModelLoader
-                ModelLoader.get_instance().load("trocr-base-handwritten")
-                logger.info("Background TrOCR model warmup complete.")
+                from ink2excel.models.english_ocr import load_english_model
+                load_english_model()
+                logger.info("Background OCR model warmup complete.")
             except Exception as e:
-                logger.warning("Background TrOCR model warmup skipped: %s", e)
+                logger.warning("Background OCR model warmup skipped: %s", e)
 
         threading.Thread(target=_warmup_model, daemon=True, name="ModelWarmup").start()
 

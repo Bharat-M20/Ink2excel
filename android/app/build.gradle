@@ -4,30 +4,42 @@ plugins {
 
 android {
     namespace 'com.ink2excel.app'
-    compileSdk 34
+    compileSdk 36
+    packaging.jniLibs.useLegacyPackaging = true
+    testOptions.unitTests.includeAndroidResources = true
+    sourceSets.main.assets.srcDir("../../ink2excel/resources/ocr")
 
     defaultConfig {
         applicationId "com.ink2excel.app"
         minSdk 24
-        targetSdk 34
-        versionCode 1
-        versionName "1.0.0"
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        targetSdk 36
+        versionCode 2
+        versionName "1.1.0"
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 }
 
 dependencies {
-    implementation 'androidx.appcompat:appcompat:1.6.1'
-    implementation 'com.google.android.material:material:1.11.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.15.1'
+    implementation 'androidx.core:core:1.15.0'
+    implementation 'androidx.exifinterface:exifinterface:1.4.1'
+    implementation "com.microsoft.onnxruntime:onnxruntime-android:$ortVersion"
+}
+
+// Robolectric runs on the host JVM, so it needs the matching host native libraries.
+configurations.matching { it.name.endsWith('UnitTestRuntimeClasspath') }.configureEach {
+    exclude group: 'com.microsoft.onnxruntime', module: 'onnxruntime-android'
+}
+dependencies {
+    testRuntimeOnly "com.microsoft.onnxruntime:onnxruntime:$ortVersion"
 }

@@ -1,12 +1,15 @@
-"""Reusable handwriting recognition service powered by offline TrOCR."""
+"""Reusable handwriting recognition service using bundled PP-OCRv5 or an explicitly supplied TrOCR loader."""
 
 from dataclasses import dataclass
-from typing import List, Optional, Union, Tuple, Any
+from typing import List, Optional, Union, Tuple, Any, TYPE_CHECKING
+
 import numpy as np
-import torch
 from PIL import Image
 
-from ink2excel.models.model_loader import ModelLoader, DEFAULT_MODEL_NAME
+from ink2excel.models.english_ocr import MODEL_PATH, read_handwriting
+
+if TYPE_CHECKING:
+    from ink2excel.models.model_loader import ModelLoader
 from ink2excel.utils.logging_config import setup_logging
 
 logger = setup_logging()
@@ -106,7 +109,7 @@ def clean_recognized_text(text: str) -> str:
 class HandwritingRecognitionService:
     """
     High-level, thread-safe service for handwriting recognition on image crops.
-    Uses local offline TrOCR with CPU and GPU acceleration support.
+    Defaults to the packaged English recognizer. Pass a ModelLoader to use TrOCR.
     """
 
     _shared_processor: Optional[Any] = None
@@ -114,10 +117,10 @@ class HandwritingRecognitionService:
 
     def __init__(
         self,
-        model_loader: Optional[ModelLoader] = None,
+        model_loader: Optional["ModelLoader"] = None,
         confidence_threshold: float = 0.70,
     ) -> None:
-        self.loader = model_loader or ModelLoader.get_instance()
+        self.loader = model_loader
         self.confidence_threshold = confidence_threshold
         self._processor = HandwritingRecognitionService._shared_processor
         self._model = HandwritingRecognitionService._shared_model
@@ -125,7 +128,7 @@ class HandwritingRecognitionService:
     @property
     def is_ready(self) -> bool:
         """Return True if offline model weights are installed and available."""
-        return self.loader.is_model_installed()
+        return MODEL_PATH.is_file() if self.loader is None else self.loader.is_model_installed()
 
     def _ensure_loaded(self) -> None:
         """Lazily load local model weights once and cache across all service instances."""
@@ -162,6 +165,12 @@ class HandwritingRecognitionService:
                 raw_text="",
             )
 
+        if self.loader is None:
+            text, confidence, review = read_handwriting(image_crop)
+            return RecognitionResult(text, round(confidence, 3), False,
+                                     bool(review or confidence < self.confidence_threshold), text)
+
+        import torch
         # 2. Ensure model is loaded
         try:
             self._ensure_loaded()
@@ -194,7 +203,7 @@ class HandwritingRecognitionService:
             with torch.inference_mode():
                 outputs = self._model.generate(
                     pixel_values,
-                    max_new_tokens=14,
+                    max_new_tokens=48,
                     num_beams=1,
                     use_cache=True,
                     return_dict_in_generate=True,
@@ -233,6 +242,7 @@ class HandwritingRecognitionService:
         decoded_texts: List[str],
     ) -> List[Tuple[float, bool]]:
         """Compute exact confidence and uncertainty flag for each sequence in batch outputs."""
+        import torch
         batch_size = outputs.sequences.shape[0]
         results = []
 
@@ -288,6 +298,10 @@ class HandwritingRecognitionService:
         Recognize handwritten text across a batch of cropped images.
         Automatically filters out empty cells to maximize speed on CPU.
         """
+        if self.loader is None:
+            return [self.recognize_crop(crop) for crop in crops]
+
+        import torch
         results: List[Optional[RecognitionResult]] = [None] * len(crops)
         non_empty_indices = []
         non_empty_images = []
@@ -331,7 +345,7 @@ class HandwritingRecognitionService:
                 with torch.inference_mode():
                     outputs = self._model.generate(
                         pixel_values,
-                        max_new_tokens=14,
+                        max_new_tokens=48,
                         num_beams=1,
                         use_cache=True,
                         return_dict_in_generate=True,

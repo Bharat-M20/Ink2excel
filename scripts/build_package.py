@@ -3,7 +3,7 @@
 Orchestrates:
 1. PyInstaller compilation with Ink2Excel.spec
 2. Post-build verification of binaries
-3. Offline model bundling (copying models_data into distribution directory)
+3. Verify the offline model bundled by PyInstaller
 4. Desktop launcher / installer generation
 """
 
@@ -16,7 +16,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DIST_DIR = PROJECT_ROOT / "dist" / "Ink2Excel"
-MODELS_SRC = PROJECT_ROOT / "models_data"
+MODEL = PROJECT_ROOT / "ink2excel" / "resources" / "ocr" / "english.onnx"
 
 
 def build_application():
@@ -26,11 +26,10 @@ def build_application():
 
     # 1. Check source models
     print("\n[Step 1/5] Checking local offline model files...")
-    trocr_dir = MODELS_SRC / "trocr-base-handwritten"
-    if not (trocr_dir / "config.json").exists():
-        print(f"[ERROR] Required model directory missing: {trocr_dir}")
+    if not MODEL.is_file():
+        print(f"[ERROR] Missing OCR asset: {MODEL}")
         return False
-    print(f"  Found local model files at: {trocr_dir}")
+    print(f"  Found offline recognizer at {MODEL}")
 
     # 2. Check application icon
     print("\n[Step 2/5] Checking application icon...")
@@ -66,18 +65,12 @@ def build_application():
         return False
     print(f"  PyInstaller compilation completed in {time.time() - t0:.1f}s.")
 
-    # 4. Bundle local offline model into distribution
-    print("\n[Step 4/5] Bundling offline model files into distribution folder...")
-    dist_models = DIST_DIR / "models_data"
-    dist_trocr = dist_models / "trocr-base-handwritten"
-
-    if not dist_trocr.exists():
-        print(f"  Copying model files from {MODELS_SRC} to {dist_models}...")
-        dist_models.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(str(MODELS_SRC), str(dist_models), dirs_exist_ok=True)
-        print("  Offline model files successfully bundled.")
-    else:
-        print("  Offline model files already present in distribution folder.")
+    # 4. PyInstaller includes the model via the resources directory in the spec.
+    print("\n[Step 4/5] Checking the bundled offline model...")
+    packaged = DIST_DIR / "_internal" / MODEL.relative_to(PROJECT_ROOT)
+    if not packaged.is_file() or packaged.stat().st_size != MODEL.stat().st_size:
+        print(f"[ERROR] Missing or incomplete model: {packaged}")
+        return False
 
     # 5. Create Desktop Launcher and Installer Helper
     print("\n[Step 5/5] Creating Windows installer and launcher scripts...")
@@ -250,8 +243,8 @@ REQUIREMENTS & OFFLINE PRIVACY:
 TROUBLESHOOTING:
 --------------------------------------------------------------------------------
 Problem: The application alerts that "Local AI Model is Missing".
-Solution: Ensure the "models_data" folder remains located in the same folder as
-          "Ink2Excel.exe". Do not delete or rename "models_data".
+Solution: Keep the complete _internal folder next to Ink2Excel.exe.
+          Reinstall the application if any files are missing.
 
 Problem: The image is blurry or dark.
 Solution: Take a clear photo in good room lighting. Ensure the phone camera is held
