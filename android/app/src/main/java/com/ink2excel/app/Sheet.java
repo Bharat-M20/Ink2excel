@@ -103,6 +103,20 @@ final class Sheet {
         return "";
     }
 
+    // Text actions always reflect confirmed edits, including empty internal columns.
+    String plainText() {
+        StringBuilder result=new StringBuilder();
+        for (int r=0;r<rows.size();r++) {
+            if (r>0) result.append('\n');
+            for (int c=0;c<columns;c++) {
+                if (c>0) result.append('\t');
+                String value=rows.get(r).get(c).text;
+                result.append(columns==1 ? value : value.replaceAll("[\r\n\t]+"," "));
+            }
+        }
+        return result.toString();
+    }
+
     void addRow() {
         List<Cell> row = new ArrayList<>();
         for (int i = 0; i < columns; i++) row.add(new Cell());

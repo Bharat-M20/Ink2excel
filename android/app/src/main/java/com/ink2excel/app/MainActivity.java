@@ -39,18 +39,18 @@ import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
 /** Offline capture, review and export. All image and workbook processing runs off the UI thread. */
 public class MainActivity extends Activity {
-    private static final int CAMERA = 1, PICK = 2, SAVE = 3;
+    private static final int CAMERA = 1, PICK = 2, SAVE = 3, SHARE = 4, SAVE_TEXT = 5;
     private static final int PAPER = 0xfff6f8f6, INK = 0xff153931, MUTED = 0xff536861,
             GREEN = 0xff006a58, MINT = 0xffd6f1eb, YELLOW = 0xffffe5a9, LINE = 0xffd6e1db;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private Future<?> job;
     private LinearLayout root;
-    private Bitmap photo;
+    private Bitmap photo, originalPhoto;
     private Sheet sheet;
     private ScrollView reviewScroll;
     private HorizontalScrollView reviewColumns;
     private Uri captureUri;
-    private boolean notes, saving;
+    private boolean notes, saving, cropping;
     private int revision;
 
     @Override protected void onCreate(Bundle state) {
@@ -169,7 +169,8 @@ public class MainActivity extends Activity {
     }
     private void home() {
         sheet = null;
-        photo = null;
+        originalPhoto = photo = null;
+        cropping=false;
         header("Ink2Excel",null,null);
         ScrollView scroll = new ScrollView(this);
         LinearLayout body = column();
@@ -178,7 +179,7 @@ public class MainActivity extends Activity {
         space(body,16);
         body.addView(text("From paper to\nspreadsheet",33,INK,true));
         space(body,10);
-        body.addView(text("Scan handwritten English and numbers. Review the cells before you save.",16,MUTED,false));
+        body.addView(text("Scan handwritten English and numbers. Save a spreadsheet or copy the text.",16,MUTED,false));
         space(body,24);
         LinearLayout card = column();
         card.setBackground(rounded(Color.WHITE,22));
@@ -230,14 +231,14 @@ public class MainActivity extends Activity {
             if (code==CAMERA) clearCapture();
             return;
         }
-        if (code==SAVE && sheet!=null) { save(uri); return; }
+        if ((code==SAVE || code==SAVE_TEXT) && sheet!=null) { save(uri,code==SAVE_TEXT); return; }
         if (code!=CAMERA && code!=PICK) return;
         busy("Opening photo…");
         int id = ++revision;
         job = worker.submit(() -> {
             try {
                 Bitmap loaded = Photo.read(getContentResolver(),uri);
-                show(id,() -> { photo=loaded; preview(); });
+                show(id,() -> { originalPhoto=photo=loaded; preview(); });
             } catch (Exception | OutOfMemoryError e) {
                 show(id,() -> { home(); message("Couldn’t open this image. Try a smaller JPEG or PNG."); });
             } finally {
@@ -255,19 +256,49 @@ public class MainActivity extends Activity {
         return v;
     }
     private void preview() {
-        header("Check photo","Rotate",() -> { photo=Photo.rotate(photo,90); preview(); });
+        cropping=false;
+        header("Check photo","Crop",this::crop);
         grow(root,image(photo));
-        space(root,14);
-        LinearLayout modes = row();
+        space(root,10);
+        LinearLayout modes=row();
+        grow(modes,button("Rotate",false,() -> {
+            try { photo=Photo.rotate(photo,90); preview(); }
+            catch (OutOfMemoryError error) { message("Try a smaller photo."); }
+        }));
+        modes.addView(new Space(this),dp(8),1);
         grow(modes,button("Table",!notes,() -> { notes=false; preview(); }));
-        modes.addView(new Space(this),dp(10),1);
+        modes.addView(new Space(this),dp(8),1);
         grow(modes,button("Notes",notes,() -> { notes=true; preview(); }));
         root.addView(modes);
         space(root,10);
-        root.addView(text(notes ? "One Excel row per handwritten line." : "For grids or text aligned in columns.",14,MUTED,false));
-        space(root,14);
+        root.addView(text(notes ? "One row per line. Crop to keep only the writing."
+                : "Keep the column headings and all the rows you need.",14,MUTED,false));
+        space(root,12);
         root.addView(button("Read handwriting",true,this::scan));
     }
+
+    private void crop() { crop(photo); }
+    private void crop(Bitmap source) {
+        cropping=true;
+        header("Scan area","Cancel",this::preview);
+        CropView area=new CropView(this,source);
+        grow(root,area);
+        space(root,10);
+        root.addView(text("Drag the corners or edges to resize. Drag inside to move.",14,MUTED,false));
+        space(root,10);
+        LinearLayout actions=row();
+        grow(actions,button("Reset",false,() -> {
+            if (source==originalPhoto) area.reset();
+            else crop(originalPhoto);
+        }));
+        actions.addView(new Space(this),dp(10),1);
+        grow(actions,button("Use area",true,() -> {
+            try { photo=area.result(); preview(); }
+            catch (OutOfMemoryError error) { message("Try a smaller area."); }
+        }));
+        root.addView(actions);
+    }
+
     private ProgressBar busy(String title) {
         header("Ink2Excel",null,null);
         LinearLayout center = column();
@@ -320,6 +351,7 @@ public class MainActivity extends Activity {
                     new AlertDialog.Builder(this).setTitle("Couldn’t read this photo")
                         .setMessage(e instanceof IllegalArgumentException ? e.getMessage() :
                             "Try a smaller photo with clear handwriting and one table at a time.")
+                        .setNeutralButton("Crop photo",(dialog,which) -> crop())
                         .setPositiveButton("OK",null).show();
                 });
             }
@@ -353,13 +385,20 @@ public class MainActivity extends Activity {
         header("Review sheet","New scan",() -> discard(this::home));
         int uncertain=0;
         for (var row: sheet.rows) for (var cell:row) if (cell.review) uncertain++;
-        root.addView(text(sheet.rows.size()+" rows  ·  "+sheet.columns+" column"+(sheet.columns==1?"":"s")
-                +"  ·  "+uncertain+" to check",15,GREEN,true));
+        LinearLayout status=row();
+        grow(status,text(sheet.rows.size()+" rows  ·  "+sheet.columns+" column"+(sheet.columns==1?"":"s"),15,GREEN,true));
+        if (uncertain>0) {
+            Button checkButton=button("Check "+uncertain+(uncertain==1?" cell":" cells"),false,this::checkNext);
+            checkButton.setBackground(rounded(YELLOW,12));
+            checkButton.setTextColor(INK);
+            status.addView(checkButton);
+        }
+        root.addView(status);
         space(root,6);
         String check=notes ? "" : sheet.checkTotal();
         if (!check.isEmpty()) root.addView(text(check,14,
                 check.startsWith("Check") ? Color.rgb(150,66,0) : GREEN,true));
-        root.addView(text("Tap a cell to edit it. Check yellow cells and all amounts.",14,MUTED,false));
+        if (check.isEmpty()) root.addView(text("Tap a cell to edit it. Check yellow cells and all amounts.",14,MUTED,false));
         space(root,12);
         ScrollView vertical = new ScrollView(this);
         reviewScroll = vertical;
@@ -395,22 +434,132 @@ public class MainActivity extends Activity {
                     .setView(image(photo)).setPositiveButton("Close",null).show()));
             controls.addView(new Space(this),dp(8),1);
         }
-        grow(controls,button("+ Row",false,() -> {
-            if ((sheet.rows.size()+1)*sheet.columns<=Sheet.MAX_CELLS) { sheet.addRow(); review(); }
-            else message("Sheet limit reached.");
-        }));
+        grow(controls,button("Edit grid",false,this::changeGrid));
         controls.addView(new Space(this),dp(8),1);
-        grow(controls,button("+ Column",false,() -> {
-            if (sheet.rows.size()*(sheet.columns+1)<=Sheet.MAX_CELLS) { sheet.addColumn(); review(); }
-            else message("Sheet limit reached.");
-        }));
+        grow(controls,button("Text",false,this::textActions));
         root.addView(controls);
         space(root,10);
-        root.addView(button("Save Excel file",true,() -> {
-            String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss",Locale.ROOT).format(new Date());
-            launch(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType(Workbook.MIME).putExtra(Intent.EXTRA_TITLE,"Ink2Excel_"+stamp+".xlsx"),SAVE);
-        }));
+        root.addView(button("Save Excel file",true,() -> createDocument(false)));
+    }
+
+    private void textActions() {
+        String content=sheet.plainText();
+        if (content.trim().isEmpty()) { message("There’s no text to export."); return; }
+        LinearLayout panel=column();
+        panel.setPadding(0,dp(6),0,dp(8));
+        TextView preview=text(content,15,INK,false);
+        preview.setTextIsSelectable(true);
+        preview.setTypeface(Typeface.MONOSPACE);
+        preview.setPadding(dp(12),dp(12),dp(12),dp(12));
+        preview.setBackground(rounded(PAPER,12));
+        panel.addView(preview);
+        space(panel,12);
+        String[] actions={"Copy text","Share text","Save .txt","Print"};
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Recognized text")
+                .setPositiveButton("Done",null).create();
+        // Keep every action reachable in landscape and at large font scales.
+        LinearLayout body=column();
+        body.setPadding(dp(18),dp(8),dp(18),0);
+        for (int i=0;i<actions.length;i+=2) {
+            LinearLayout line=row();
+            for (int j=i;j<i+2;j++) {
+                final int choice=j;
+                if (j>i) line.addView(new Space(this),dp(8),1);
+                grow(line,button(actions[j],j==0,() -> {
+                    dialog.dismiss();
+                    exportText(choice,content);
+                }));
+            }
+            body.addView(line);
+            space(body,8);
+        }
+        body.addView(panel);
+        ScrollView scroll=new ScrollView(this);
+        scroll.addView(body);
+        dialog.setView(scroll);
+        dialog.show();
+    }
+
+    private void exportText(int choice,String content) {
+        if (choice<=1 && content.length()>100000) {
+            message("Save a text file to share a large sheet.");
+            return;
+        }
+        switch (choice) {
+            case 0:
+                android.content.ClipboardManager clipboard=getSystemService(android.content.ClipboardManager.class);
+                clipboard.setPrimaryClip(ClipData.newPlainText("Ink2Excel",content));
+                if (Build.VERSION.SDK_INT<33) message("Text copied.");
+                break;
+            case 1:
+                Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT,content);
+                launch(Intent.createChooser(send,"Share text"),SHARE);
+                break;
+            case 2:
+                createDocument(true);
+                break;
+            case 3:
+                android.print.PrintManager printer=getSystemService(android.print.PrintManager.class);
+                try {
+                    if (printer==null) { message("Printing is unavailable on this device."); return; }
+                    printer.print("Ink2Excel",new TextPrintAdapter(this,content),null);
+                } catch (RuntimeException ex) { message("Couldn’t open the print service."); }
+                break;
+        }
+    }
+
+    private void createDocument(boolean asText) {
+        String stamp=new SimpleDateFormat("yyyyMMdd_HHmmss",Locale.ROOT).format(new Date());
+        launch(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(asText ? "text/plain" : Workbook.MIME)
+                .putExtra(Intent.EXTRA_TITLE,"Ink2Excel_"+stamp+(asText ? ".txt" : ".xlsx")),
+                asText ? SAVE_TEXT : SAVE);
+    }
+
+    private void changeGrid() {
+        String[] options={"Add row","Add column","Remove row…","Remove column…"};
+        new AlertDialog.Builder(this).setTitle("Edit grid").setItems(options,(dialog,index) -> {
+            boolean rows=index%2==0;
+            int count=rows ? sheet.rows.size() : sheet.columns;
+            if (index<2) {
+                if ((count+1)*(rows ? sheet.columns : sheet.rows.size())>Sheet.MAX_CELLS) {
+                    message("Sheet limit reached."); return;
+                }
+                if (rows) sheet.addRow(); else sheet.addColumn();
+                review();
+                if (rows) reviewScroll.post(() -> { if (reviewScroll!=null) reviewScroll.fullScroll(View.FOCUS_DOWN); });
+                else reviewColumns.post(() -> { if (reviewColumns!=null) reviewColumns.fullScroll(View.FOCUS_RIGHT); });
+                return;
+            }
+            String kind=rows ? "row" : "column";
+            if (count<=1) { message("Keep at least one "+kind+"."); return; }
+            String[] labels=new String[count];
+            for (int i=0;i<count;i++) {
+                String first=rows ? sheet.rows.get(i).get(0).text : sheet.rows.get(0).get(i).text;
+                labels[i]=(rows ? "Row "+(i+1) : "Column "+Workbook.column(i))+"   "+first;
+            }
+            new AlertDialog.Builder(this).setTitle("Remove "+kind).setItems(labels,(list,at) ->
+                    new AlertDialog.Builder(this).setTitle("Remove "+kind+" "+
+                            (rows ? Integer.toString(at+1) : Workbook.column(at))+"?")
+                    .setMessage("This will remove its contents from the sheet.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w) -> {
+                        if (rows) sheet.rows.remove(at);
+                        else {
+                            for (var row:sheet.rows) row.remove(at);
+                            sheet.columns--;
+                        }
+                        review();
+                    }).show()).show();
+        }).show();
+    }
+
+    private void checkNext() {
+        for (int r=0;r<sheet.rows.size();r++) for (int c=0;c<sheet.columns;c++) {
+            Sheet.Cell cell=sheet.rows.get(r).get(c);
+            if (cell.review) { edit(Workbook.column(c)+(r+1),cell); return; }
+        }
+        message("All highlighted cells checked.");
     }
 
     private TextView box(String value,int color) {
@@ -469,26 +618,32 @@ public class MainActivity extends Activity {
             space(panel,6);
             panel.addView(hint);
         }
-        AlertDialog d = new AlertDialog.Builder(this).setTitle("Edit "+ref).setView(panel)
-                .setNegativeButton("Cancel",null).setPositiveButton("Confirm",(dialog,which) -> {
-                    cell.text=field.getText().toString().trim();
-                    cell.review=false;
-                    int y=reviewScroll.getScrollY(), x=reviewColumns.getScrollX();
-                    review();
-                    ScrollView rows=reviewScroll;
-                    HorizontalScrollView columns=reviewColumns;
-                    rows.post(() -> { rows.scrollTo(0,y); columns.scrollTo(x,0); });
-                }).create();
-        d.show();
+        ScrollView scroll=new ScrollView(this);
+        scroll.addView(panel);
+        android.content.DialogInterface.OnClickListener confirm=(dialog,which) -> {
+            cell.text=field.getText().toString().trim();
+            cell.review=false;
+            int y=reviewScroll.getScrollY(), x=reviewColumns.getScrollX();
+            review();
+            ScrollView rows=reviewScroll;
+            HorizontalScrollView columns=reviewColumns;
+            rows.post(() -> { rows.scrollTo(0,y); columns.scrollTo(x,0); });
+            if (which==AlertDialog.BUTTON_NEUTRAL) checkNext();
+        };
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Edit "+ref).setView(scroll)
+                .setNegativeButton("Cancel",null).setPositiveButton("Confirm",confirm);
+        if (cell.review) dialog.setNeutralButton("Save & next",confirm);
+        dialog.show();
     }
-    private void save(Uri uri) {
+    private void save(Uri uri,boolean asText) {
         saving=true;
-        busy("Saving workbook…");
+        busy(asText ? "Saving text…" : "Saving workbook…");
         int id=++revision;
         job=worker.submit(() -> {
             try (OutputStream out=getContentResolver().openOutputStream(uri,"wt")) {
                 if (out==null) throw new IOException("No output stream");
-                Workbook.write(out,sheet,notes);
+                if (asText) out.write(sheet.plainText().getBytes(StandardCharsets.UTF_8));
+                else Workbook.write(out,sheet,notes);
             } catch (Exception e) {
                 show(id,() -> {
                     saving=false;
@@ -500,22 +655,23 @@ public class MainActivity extends Activity {
             show(id,() -> {
                 saving=false;
                 review();
-                new AlertDialog.Builder(this).setTitle("Workbook saved")
-                        .setMessage("Your Excel file is ready.")
+                String mime=asText ? "text/plain" : Workbook.MIME;
+                new AlertDialog.Builder(this).setTitle(asText ? "Text saved" : "Workbook saved")
+                        .setMessage(asText ? "Your text file is ready." : "Your Excel file is ready.")
                         .setNegativeButton("Done",null)
                         .setNeutralButton("Share",(d,w) -> {
-                            Intent send=new Intent(Intent.ACTION_SEND).setType(Workbook.MIME)
+                            Intent send=new Intent(Intent.ACTION_SEND).setType(mime)
                                     .putExtra(Intent.EXTRA_STREAM,uri);
                             send.setClipData(ClipData.newRawUri("workbook",uri));
                             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                            launch(Intent.createChooser(send,"Share workbook"),4);
+                            launch(Intent.createChooser(send,asText ? "Share text file" : "Share workbook"),SHARE);
                         })
                         .setPositiveButton("Open",(d,w) -> {
-                            Intent open=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,Workbook.MIME)
+                            Intent open=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,mime)
                                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                             try { startActivity(open); }
                             catch (android.content.ActivityNotFoundException | SecurityException e) {
-                                message("Install a spreadsheet viewer to open .xlsx files.");
+                                message(asText ? "No text viewer available." : "Install a spreadsheet viewer to open .xlsx files.");
                             }
                         }).show();
             });
@@ -537,7 +693,8 @@ public class MainActivity extends Activity {
             if (photo==null) home(); else preview();
         } else if (sheet!=null) {
             discard(() -> { if (photo==null) home(); else preview(); });
-        } else if (photo!=null) home();
+        } else if (cropping) preview();
+        else if (photo!=null) home();
         else finish();
     }
     @Override public void onBackPressed() { back(); }

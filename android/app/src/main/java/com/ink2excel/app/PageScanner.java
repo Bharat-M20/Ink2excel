@@ -11,7 +11,7 @@ final class PageScanner {
     private final int w, h;
     private final byte[] gray, contrast, pen, weak;
     private FormGrid form;
-    private boolean checkedForm;
+    private boolean checkedForm, readingNotes;
     private String formHeading;
     private final boolean[] ink;
     private final int[] rowInk, columnInk;
@@ -138,6 +138,11 @@ final class PageScanner {
         return form!=null;
     }
 
+    private static String headingFor(Sheet sheet,int column,boolean colored) {
+        String heading=sheet.rows.get(0).get(column).text;
+        return colored || LineReader.isDescription(heading) || LineReader.isCount(heading) ? heading : null;
+    }
+
     private Sheet scanForm(LineReader reader, Progress progress) throws OrtException, InterruptedException {
         int rows=form.horizontal.size()-1, cols=form.vertical.size()-1;
         Sheet sheet=new Sheet(rows,cols);
@@ -154,11 +159,11 @@ final class PageScanner {
                 FormGrid.Region crop=form.crop(r,c,end,contrast,restored,cell);
                 if (crop!=null) {
                     PageScanner region=new PageScanner(crop.width,crop.height,crop.pixels);
-                    if (crop.blue && r>0) region.formHeading=sheet.rows.get(0).get(c).text;
+                    if (r>0) region.formHeading=headingFor(sheet,c,crop.blue);
                     region.recognize(cell,reader,0,0,crop.width,crop.height);
                     // If a joined word remains unclear, try recovering wider
                     // strokes. Keep this out of the numeric columns.
-                    if (cell.alternatives!=null && cell.score<.78f) {
+                    if (crop.blue && cell.alternatives!=null && cell.score<.78f) {
                         if (wider==null) wider=restoreCrossings(Math.max(2,Math.round(Math.min(w,h)*.005f)));
                         Sheet.Cell second=new Sheet.Cell();
                         FormGrid.Region retry=form.crop(r,c,end,contrast,wider,second);
@@ -196,6 +201,7 @@ final class PageScanner {
     }
 
     Sheet scan(LineReader reader, boolean notes, Progress progress) throws OrtException, InterruptedException {
+        readingNotes=notes;
         if (!notes && hasForm()) return scanForm(reader,progress);
         List<int[]> rows = betweenRules(bands(rowInk, Math.max(2,w*46/100), 4));
         List<int[]> cols = betweenRules(bands(columnInk, Math.max(2,h*43/100), 4));
@@ -230,12 +236,14 @@ final class PageScanner {
                 int[] y = rows.get(i), x = cols.get(j);
                 cell.x = x[0]; cell.y = y[0];
                 cell.width = x[1]-x[0]; cell.height = y[1]-y[0];
+                formHeading=!notes && i>0 ? headingFor(sheet,j,false) : null;
                 recognize(cell, reader, x[0], y[0], x[1], y[1]);
                 if (!cell.text.isEmpty()) found++;
                 progress.update(++count, rows.size()*cols.size());
             }
         }
         if (found == 0) throw new IllegalArgumentException("Couldn’t read any text. Try a sharper photo or switch layout.");
+        if (!notes) sheet.compareDescriptions();
         return sheet;
     }
 
@@ -277,7 +285,8 @@ final class PageScanner {
                 return;
             }
         }
-        reader.append(cell, gray, w, left, top, right-left, height,
+        if (readingNotes) reader.appendNote(cell,gray,w,left,top,right-left,height);
+        else reader.append(cell, gray, w, left, top, right-left, height,
                       Math.max(2, Math.round(height*.19f)));
     }
 }

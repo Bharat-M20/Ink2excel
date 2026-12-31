@@ -4,11 +4,11 @@ Read handwritten English and numbers from photos, check the values against the p
 
 ## Android
 
-[Download the Android 1.2.0 test APK](Ink2Excel.apk) · [Installation and build guide](android/README_ANDROID.md)
+[Download the Android 1.3.0 test APK](Ink2Excel.apk) · [Installation and build guide](android/README_ANDROID.md)
 
 Open the app, take or choose a photo, then select **Table** for grids or aligned columns, or **Notes** for one row per line. Tap **Read handwriting**, review the result, then tap **Save Excel file**. The native app works without a computer or local server.
 
-For angled forms, keep the whole table in view. Table mode follows the grid and separates blue pen strokes from coloured ruling. If it detects an Amount column and a final Total row, it compares them during review. Tap yellow cells to check the original handwriting.
+Use **Crop** to select just the part of the photo you need. Keep column headers in view for tables. Table mode follows the grid and separates blue pen strokes from coloured ruling. If it detects an Amount column and a final Total row, it compares them during review. Use **Save & next** to review highlighted cells. Choose **Text** to copy, share, save or print the edited text.
 
 ## Desktop
 
@@ -24,7 +24,7 @@ Choose a photo and the layout, then click **Convert to Excel**. Check the origin
 
 ## Recognition checks
 
-The four generated table examples in this repository contain 73 cells. The desktop pipeline matched 72 and the Android scanner on the host JVM matched 71, including numeric formatting. Real handwriting is more difficult. In a separate check on 20 handwritten lines from the [IAM line test set](https://huggingface.co/datasets/Teklia/IAM-line), the Android scanner made 135 character edits across 785 letters and digits, ignoring case, spaces and punctuation. These small samples do not predict accuracy on a particular page.
+The four generated table examples in this repository contain 73 cells. The desktop pipeline matched 72 and the Android scanner on the host JVM matched 71, including numeric formatting. Real handwriting is more difficult. On 40 additional handwritten lines from the [IAM line test set](https://huggingface.co/datasets/Teklia/IAM-line) (test rows 40–79), Android Notes mode on the host JVM made 196 character errors across 1,623 letters and digits, compared with 208 for version 1.2.0. The comparison uses edit distance after removing spaces and punctuation and ignoring case. It tests individual English lines, not full-page layout or financial accuracy. These small samples do not predict accuracy on a particular page.
 
 Check amounts, dates, names and identifiers even when a cell has no warning. For long notes, review spaces between words. Images with merged cells or irregular alignment may need manual edits or a tighter crop.
 

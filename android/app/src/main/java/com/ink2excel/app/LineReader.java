@@ -47,7 +47,7 @@ final class LineReader implements AutoCloseable {
     }
 
     // Rank the visual readings without inserting dictionary words.
-    // Keep spelling checks out of names, identifiers, notes and amounts.
+    // Use this only for prose and labelled descriptions.
     private void checkWords(Reading result) {
         if (words.length==0) return;
         for (String token:result.text.split(" ")) {
@@ -66,10 +66,42 @@ final class LineReader implements AutoCloseable {
         if (!result.text.isEmpty()) cell.text+=(cell.text.isEmpty() ? "" : " ")+result.text;
     }
 
+    // Re-read uncertain prose with more room for ascenders and descenders.
+    // A recognised digit or code must never be changed by the word list.
+    void appendNote(Sheet.Cell cell, byte[] gray, int stride, int left, int top,
+                    int width, int height) throws OrtException {
+        Reading best=read(gray,stride,left,top,width,height,Math.max(2,Math.round(height*.19f)),1,true,false);
+        boolean disputed=false;
+        if (best.review && !hasDigit(best.text)) {
+            for (float padding:new float[]{.10f,.29f}) {
+                int pad=Math.max(2,Math.round(height*padding));
+                Reading other=read(gray,stride,left,top,width,height,pad,1,true,false);
+                if (hasDigit(other.text) || other.text.isEmpty()) continue;
+                if (!best.text.equalsIgnoreCase(other.text)) disputed=true;
+                if (other.score>best.score && other.text.length()>=best.text.length()*.8f) best=other;
+            }
+        }
+        if (best.review || disputed) cell.review=true;
+        if (!best.text.isEmpty()) cell.text+=(cell.text.isEmpty() ? "" : " ")+best.text;
+    }
+
+    private static boolean hasDigit(String text) {
+        for (int i=0;i<text.length();i++) if (Character.isDigit(text.charAt(i))) return true;
+        return false;
+    }
+
+    static boolean isDescription(String heading) {
+        return heading.trim().matches("(?i)description|particulars|items?|details|item (description|name)|description of (goods|work)|product( name)?|services?");
+    }
+
+    static boolean isCount(String heading) {
+        return heading.trim().matches("(?i)qty[.]?|quantity|no[.]?|s(l|r)?[.]? *no[.]?|#");
+    }
+
     void readField(Sheet.Cell cell, byte[] gray, int stride, int left, int top, int width, int height,
                    String heading) throws OrtException {
-        boolean description=heading.matches("(?i)description|particulars|item|details|item description");
-        boolean count=heading.matches("(?i)qty[.]?|quantity|no[.]?|s[.]? *no[.]?|#");
+        boolean description=isDescription(heading);
+        boolean count=isCount(heading);
         int margin=Math.max(2,Math.round(height*.25f));
         Reading best=read(gray,stride,left,top,width,height,margin,1,description,false);
         boolean disputed=false;
