@@ -4,7 +4,7 @@ Read handwritten English and numbers from photos, check the values against the p
 
 ## Android
 
-[Download the Android 1.3.0 test APK](Ink2Excel.apk) · [Installation and build guide](android/README_ANDROID.md)
+[Download the Android 1.4.0 test APK](Ink2Excel.apk) · [Installation and build guide](android/README_ANDROID.md)
 
 Open the app, take or choose a photo, then select **Table** for grids or aligned columns, or **Notes** for one row per line. Tap **Read handwriting**, review the result, then tap **Save Excel file**. The native app works without a computer or local server.
 
@@ -24,7 +24,9 @@ Choose a photo and the layout, then click **Convert to Excel**. Check the origin
 
 ## Recognition checks
 
-The four generated table examples in this repository contain 73 cells. The desktop pipeline matched 72 and the Android scanner on the host JVM matched 71, including numeric formatting. Real handwriting is more difficult. On 40 additional handwritten lines from the [IAM line test set](https://huggingface.co/datasets/Teklia/IAM-line) (test rows 40–79), Android Notes mode on the host JVM made 196 character errors across 1,623 letters and digits, compared with 208 for version 1.2.0. The comparison uses edit distance after removing spaces and punctuation and ignoring case. It tests individual English lines, not full-page layout or financial accuracy. These small samples do not predict accuracy on a particular page.
+The four generated table examples in this repository contain 73 cells. The desktop pipeline matched 72 and the Android scanner on the host JVM matched 71, including numeric formatting. Real handwriting is more difficult.
+
+On 100 English handwriting lines from [IAM](https://huggingface.co/datasets/Teklia/IAM-line) (test rows 100–199), Android Notes mode on the host JVM made 273 character errors in 3,412 reference characters (8.00%), down from 302 (8.85%) with version 1.3.0. This is edit distance after removing spaces and punctuation and ignoring case. It measures single lines only. Full pages, table layout, exact amounts and unusual names need separate testing. [Run your own benchmark](android/README_ANDROID.md#measure-recognition).
 
 Check amounts, dates, names and identifiers even when a cell has no warning. For long notes, review spaces between words. Images with merged cells or irregular alignment may need manual edits or a tighter crop.
 

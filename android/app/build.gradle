@@ -2,6 +2,19 @@ plugins {
     id 'com.android.application'
 }
 
+// Keep the Play upload key outside this repository. Partial credentials must
+// never silently produce an unsigned artifact or fall back to the test key.
+def keyNames = ['INK2EXCEL_UPLOAD_STORE','INK2EXCEL_STORE_PASSWORD',
+                'INK2EXCEL_KEY_ALIAS','INK2EXCEL_KEY_PASSWORD']
+def upload = keyNames.collectEntries { [(it): System.getenv(it)] }
+def signing = upload.values().any { it }
+if (signing && !upload.values().every { it }) {
+    throw new GradleException("Incomplete Play upload signing settings. See README_ANDROID.md.")
+}
+if (signing && upload.INK2EXCEL_KEY_ALIAS.equalsIgnoreCase("androiddebugkey")) {
+    throw new GradleException("Use a dedicated Play upload key.")
+}
+
 android {
     namespace 'com.ink2excel.app'
     compileSdk 36
@@ -13,12 +26,24 @@ android {
         applicationId "com.ink2excel.app"
         minSdk 24
         targetSdk 36
-        versionCode 4
-        versionName "1.3.0"
+        versionCode 5
+        versionName "1.4.0"
+    }
+
+    signingConfigs {
+        if (signing) {
+            playUpload {
+                storeFile file(upload.INK2EXCEL_UPLOAD_STORE)
+                storePassword upload.INK2EXCEL_STORE_PASSWORD
+                keyAlias upload.INK2EXCEL_KEY_ALIAS
+                keyPassword upload.INK2EXCEL_KEY_PASSWORD
+            }
+        }
     }
 
     buildTypes {
         release {
+            if (signing) signingConfig signingConfigs.playUpload
             minifyEnabled false
         }
     }

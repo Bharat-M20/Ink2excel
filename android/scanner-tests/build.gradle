@@ -2,9 +2,16 @@
 plugins { id 'java' }
 sourceSets.main.java {
     srcDir '../app/src/main/java'
-    include '**/PageScanner.java', '**/FormGrid.java', '**/Sheet.java', '**/LineReader.java', '**/Workbook.java', '**/DigitReader.java'
+    include '**/PageScanner.java', '**/FormGrid.java', '**/Sheet.java', '**/LineReader.java', '**/WordDecoder.java', '**/Workbook.java', '**/DigitReader.java'
 }
 dependencies {
     implementation "com.microsoft.onnxruntime:onnxruntime:$ortVersion"
     testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.register('benchmarkLines', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.ink2excel.app.LineBenchmark'
+    if (project.hasProperty('lines')) args project.property('lines')
 }

@@ -12,6 +12,7 @@ final class Sheet {
     static final int MAX_CELLS = 600;
     static final class Cell {
         String text = "";
+        String suggestion;
         boolean review;
         float score;
         List<String> alternatives;
@@ -72,6 +73,19 @@ final class Sheet {
         return text.toString();
     }
 
+    static boolean amountHeading(String label) {
+        return label.trim().matches("(?i)(amount|amt[.]?|net amount)( *((rs[.]?|inr|₹)|[(](rs[.]?|inr|₹)[)]))?");
+    }
+
+    // Permit explicit rupee prefixes and Indian or Western thousands groups.
+    // The comparison never rewrites source cells or their Excel representation.
+    static BigDecimal parseAmount(String raw) {
+        String value=raw.trim().replaceFirst("(?i)^(₹|rs[.]?|inr) *","");
+        if (!value.matches("-?([0-9]+|[1-9][0-9]{0,2}(,[0-9]{3})+|[1-9][0-9]?(,[0-9]{2})+,[0-9]{3})([.][0-9]+)?"))
+            return null;
+        return new BigDecimal(value.replace(",",""));
+    }
+
     // Compare only a clearly labelled amount column with a final total.
     // Display any discrepancy without rewriting any of the recognised values.
     String checkTotal() {
@@ -80,7 +94,7 @@ final class Sheet {
         int amount=-1;
         boolean labelled=false;
         for (int c=0;c<columns;c++) {
-            if (rows.get(0).get(c).text.trim().equalsIgnoreCase("Amount")) {
+            if (amountHeading(rows.get(0).get(c).text)) {
                 if (amount>=0) return "";
                 amount=c;
             }
@@ -90,9 +104,9 @@ final class Sheet {
         BigDecimal sum=BigDecimal.ZERO;
         for (int r=1;r<rows.size();r++) {
             String text=rows.get(r).get(amount).text.trim();
-            if (!text.matches("-?[0-9]+([.][0-9]+)?"))
+            BigDecimal value=parseAmount(text);
+            if (value==null)
                 return "Check "+Workbook.column(amount)+(r+1)+" before comparing the total.";
-            BigDecimal value=new BigDecimal(text);
             if (r==rows.size()-1) {
                 if (value.compareTo(sum)!=0)
                     return "Check amounts. They add to "+sum.toPlainString()+" but the total shows "+text+".";

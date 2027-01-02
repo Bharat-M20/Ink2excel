@@ -17,12 +17,20 @@ final class LineReader implements AutoCloseable {
     private final String[] alphabet;
     private final String input;
     private final String[] words;
+    private final WordDecoder decoder;
+    private final byte[] digitModel;
+    private DigitReader digits;
 
     LineReader(byte[] model, String dictionary) throws OrtException {
         this(model,dictionary,"");
     }
 
     LineReader(byte[] model,String dictionary,String vocabulary) throws OrtException {
+        this(model,dictionary,vocabulary,null);
+    }
+
+    LineReader(byte[] model,String dictionary,String vocabulary,byte[] digitModel) throws OrtException {
+        this.digitModel=digitModel;
         words=vocabulary.isEmpty() ? new String[0] : vocabulary.split("\n");
         try (OrtSession.SessionOptions opts = new OrtSession.SessionOptions()) {
             opts.setIntraOpNumThreads(2);
@@ -30,9 +38,34 @@ final class LineReader implements AutoCloseable {
         }
         input = session.getInputNames().iterator().next();
         alphabet = dictionary.split("\r?\n");
+        decoder=new WordDecoder(alphabet,words);
     }
 
-    @Override public void close() throws OrtException { session.close(); }
+    @Override public void close() throws OrtException {
+        try { if (digits!=null) digits.close(); }
+        finally { session.close(); }
+    }
+
+    // Compare a separate digit classifier against the text model. A disagreement
+    // is a review suggestion only. Never discard a sign or decimal separator.
+    void verifyAmount(Sheet.Cell cell,byte[] gray,int stride,int x,int y,int w,int h) throws OrtException {
+        if (Sheet.parseAmount(cell.text)==null) cell.review=true;
+        if (digitModel==null || w*h>250000 || !cell.text.matches("[0-9a-zA-Z|! ]{1,18}")) return;
+        int border=Math.max(3,h/5);
+        int width=w+2*border, height=h+2*border;
+        if ((long)width*height>500000) return;
+        int[] pixels=new int[width*height];
+        Arrays.fill(pixels,0xffffff);
+        for (int row=0;row<h;row++) for (int col=0;col<w;col++)
+            pixels[(border+row)*width+border+col]=(gray[(y+row)*stride+x+col]&255)*0x010101;
+        if (digits==null) digits=new DigitReader(digitModel);
+        String alternative=digits.infer(pixels,width,height,.90f);
+        if (!cell.text.matches("[0-9]+")) cell.review=true;
+        if (!alternative.isEmpty() && !alternative.equals(cell.text)) {
+            cell.suggestion=alternative;
+            cell.review=true;
+        }
+    }
 
     private static float sample(byte[] gray, int stride, int left, int top,
                                 int width, int height, int x, int y) {
@@ -190,7 +223,9 @@ final class LineReader implements AutoCloseable {
             Reading result=new Reading();
             int previous = 0, count = 0;
             float total = 0;
-            for (float[] scores : steps) {
+            int[] positions=new int[steps.length];
+            for (int step=0;step<steps.length;step++) {
+                float[] scores=steps[step];
                 int best = 0;
                 for (int k = 1; k < scores.length; k++)
                     if (scores[k] > scores[best]) best = k;
@@ -203,7 +238,7 @@ final class LineReader implements AutoCloseable {
                 }
                 if (best != 0 && best != previous) {
                     text.append(best == alphabet.length + 1 ? " " : alphabet[best-1]);
-                    count++;
+                    positions[count++]=step;
                     total += scores[best];
                     if (scores[best] < .65f) result.review = true;
                 }
@@ -211,7 +246,14 @@ final class LineReader implements AutoCloseable {
             }
             result.text=text.toString();
             result.score=count==0 ? 0 : total/count;
-            if (description) checkWords(result);
+            if (description) {
+                String visual=decoder.decode(result.text,steps,positions,count);
+                if (!visual.equals(result.text)) {
+                    result.review=true;
+                    result.text=visual;
+                }
+                checkWords(result);
+            }
             result.text=result.text.trim();
             if (result.text.isEmpty() || result.score<.90f) result.review=true;
             return result;

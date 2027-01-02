@@ -1,0 +1,8 @@
+<resources>
+    <color name="icon_background">#101C2C</color>
+    <string name="app_name">Ink2Excel</string>
+    <string name="checking_digits">Checking digits…</string>
+    <string name="no_match">No clear digit match</string>
+    <string name="use_value">Use %1$s</string>
+    <string name="crop_size">Scan area in pixels, %1$d × %2$d</string>
+</resources>

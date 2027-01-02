@@ -13,6 +13,7 @@ final class PageScanner {
     private FormGrid form;
     private boolean checkedForm, readingNotes;
     private String formHeading;
+    private boolean amount;
     private final boolean[] ink;
     private final int[] rowInk, columnInk;
 
@@ -159,7 +160,10 @@ final class PageScanner {
                 FormGrid.Region crop=form.crop(r,c,end,contrast,restored,cell);
                 if (crop!=null) {
                     PageScanner region=new PageScanner(crop.width,crop.height,crop.pixels);
-                    if (r>0) region.formHeading=headingFor(sheet,c,crop.blue);
+                    if (r>0) {
+                        region.formHeading=headingFor(sheet,c,crop.blue);
+                        region.amount=Sheet.amountHeading(sheet.rows.get(0).get(c).text);
+                    }
                     region.recognize(cell,reader,0,0,crop.width,crop.height);
                     // If a joined word remains unclear, try recovering wider
                     // strokes. Keep this out of the numeric columns.
@@ -236,6 +240,7 @@ final class PageScanner {
                 int[] y = rows.get(i), x = cols.get(j);
                 cell.x = x[0]; cell.y = y[0];
                 cell.width = x[1]-x[0]; cell.height = y[1]-y[0];
+                amount=!notes && i>0 && Sheet.amountHeading(sheet.rows.get(0).get(j).text);
                 formHeading=!notes && i>0 ? headingFor(sheet,j,false) : null;
                 recognize(cell, reader, x[0], y[0], x[1], y[1]);
                 if (!cell.text.isEmpty()) found++;
@@ -266,10 +271,11 @@ final class PageScanner {
         int height = bottom-top;
         if (formHeading!=null && right-left<=height*14) {
             reader.readField(cell,gray,w,left,top,right-left,height,formHeading);
+            if (amount) reader.verifyAmount(cell,gray,w,left,top,right-left,height);
             return;
         }
         // Split long lines at the largest inter-word gap in the next reading window.
-        if (right-left > 7*height) {
+        if (!amount && right-left > 7*height) {
             int gap = 0, widest = 0, split = -1;
             for (int x = left + 3*height; x < left + 7*height; x++) {
                 int dark = 0;
@@ -288,5 +294,6 @@ final class PageScanner {
         if (readingNotes) reader.appendNote(cell,gray,w,left,top,right-left,height);
         else reader.append(cell, gray, w, left, top, right-left, height,
                       Math.max(2, Math.round(height*.19f)));
+        if (amount) reader.verifyAmount(cell,gray,w,left,top,right-left,height);
     }
 }

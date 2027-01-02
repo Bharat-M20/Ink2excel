@@ -34,3 +34,7 @@ dist_out*
 .idea/
 .vscode/
 models_data/
+*.p12
+*.pfx
+*.aab
+signing.properties

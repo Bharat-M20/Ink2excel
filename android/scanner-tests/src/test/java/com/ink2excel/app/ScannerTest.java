@@ -17,7 +17,7 @@ public class ScannerTest {
 
     private static LineReader reader() throws Exception {
         return new LineReader(Files.readAllBytes(ASSETS.resolve("english.onnx")),
-                Files.readString(ASSETS.resolve("alphabet.txt")),Files.readString(ASSETS.resolve("words.txt")));
+                Files.readString(ASSETS.resolve("alphabet.txt")),Files.readString(ASSETS.resolve("words.txt")),Files.readAllBytes(ASSETS.resolve("digits.onnx")));
     }
 
     @Test public void scanRepositoryExamples() throws Exception {
@@ -134,6 +134,61 @@ public class ScannerTest {
         try (LineReader reader=reader()) {
             PageScanner blank = new PageScanner(300,200,new int[60000]);
             assertThrows(IllegalArgumentException.class,() -> blank.scan(reader,false,(n,total) -> {}));
+        }
+    }
+
+    @Test public void englishDecoderRequiresVisualEvidenceAndProtectsCodes() {
+        String[] alphabet="abcdefghijklmnopqrstuvwxyz".split("");
+        WordDecoder decoder=new WordDecoder(alphabet,new String[]{"cat"});
+        float[][] scores=new float[3][27];
+        scores[0][3]=scores[2][20]=1;
+        scores[1][15]=.6f;
+        scores[1][1]=.4f;
+        int[] positions={0,1,2};
+        assertEquals("cat",decoder.decode("cot",scores,positions,3));
+        assertEquals("Cot",decoder.decode("Cot",scores,positions,3));
+        assertEquals("cot5",decoder.decode("cot5",scores,new int[]{0,1,2,3},4));
+        assertEquals("cot",new WordDecoder(alphabet,new String[]{"cat","cot"}).decode("cot",scores,positions,3));
+        scores[1][15]=1;
+        scores[1][1]=0;
+        assertEquals("cot",decoder.decode("cot",scores,positions,3));
+    }
+
+    @Test public void blankSeparatesRepeatedLetters() {
+        WordDecoder decoder=new WordDecoder("abcdefghijklmnopqrstuvwxyz".split(""),new String[]{"all"});
+        float[][] scores=new float[4][27];
+        scores[0][1]=scores[1][12]=scores[2][0]=1;
+        scores[3][9]=.59f;
+        scores[3][12]=.41f;
+        assertEquals("all",decoder.decode("ali",scores,new int[]{0,1,3},3));
+    }
+
+    @Test public void rupeeTotalsRecognizeGroupingAndKeepOriginalText() {
+        assertTrue(Sheet.amountHeading("Amount (₹)"));
+        assertFalse(Sheet.amountHeading("Amount (₹"));
+        assertFalse(Sheet.amountHeading("Amount paid yesterday"));
+        for (String invalid:new String[]{"₹","1,23","2,998,45","4.5.0","₹ 1O","5 500","4/9"})
+            assertNull(Sheet.parseAmount(invalid));
+        Sheet sheet=new Sheet(4,2);
+        sheet.rows.get(0).get(1).text="Amt. INR";
+        sheet.rows.get(1).get(1).text="₹ 1,23,456.20";
+        sheet.rows.get(2).get(1).text="Rs. -0.10";
+        sheet.rows.get(3).get(0).text="Grand Total";
+        sheet.rows.get(3).get(1).text="INR 123,456.10";
+        assertTrue(sheet.checkTotal().startsWith("Amounts add up"));
+        assertEquals("₹ 1,23,456.20",sheet.rows.get(1).get(1).text);
+    }
+
+    @Test public void wholeNumberCheckProtectsPunctuationAndFlagsInvalidAmounts() throws Exception {
+        try (LineReader reader=reader()) {
+            for (String value:new String[]{"-35","18.99","₹10","1,200","4/05"}) {
+                Sheet.Cell cell=new Sheet.Cell();
+                cell.text=value;
+                reader.verifyAmount(cell,new byte[400],20,0,0,20,20);
+                assertEquals(value,cell.text);
+                assertNull(cell.suggestion);
+                assertEquals(value.equals("4/05"),cell.review);
+            }
         }
     }
 }

@@ -10,6 +10,7 @@ import android.view.MotionEvent;
 import android.view.View;
 
 /** Keeps the selection in original bitmap coordinates across display changes. */
+@android.annotation.SuppressLint("ViewConstructor")
 final class CropView extends View {
     private static final int LEFT=1, TOP=2, RIGHT=4, BOTTOM=8, MOVE=16;
     private final Bitmap source;
@@ -19,12 +20,15 @@ final class CropView extends View {
     private float scale, downX, downY;
     private int drag;
 
+    // Only created for a decoded bitmap. There is no XML-only state.
     CropView(Context context,Bitmap source) {
         super(context);
         this.source=source;
         density=getResources().getDisplayMetrics().density;
         setContentDescription("Scan area. Drag its corners or edges to resize, or the centre to move.");
         setBackgroundColor(0xff152925);
+        setFocusable(true);
+        setClickable(true);
         reset();
     }
 
@@ -71,7 +75,9 @@ final class CropView extends View {
         paint.setStrokeWidth(density);
         canvas.drawRect(l,t,r,b,paint);
         paint.setStyle(Paint.Style.FILL);
-        for (float x:new float[]{l,r}) for (float y:new float[]{t,b}) {
+        for (int i=0;i<4;i++) {
+            float x=(i&1)==0 ? l : r;
+            float y=i<2 ? t : b;
             paint.setColor(0xff006a58);
             canvas.drawCircle(x,y,9*density,paint);
             paint.setColor(0xffffffff);
@@ -81,6 +87,38 @@ final class CropView extends View {
 
     private static float clamp(float value,float low,float high) {
         return Math.max(low,Math.min(value,high));
+    }
+
+    @Override public boolean performClick() {
+        super.performClick();
+        Rect box=bounds();
+        setContentDescription(getContext().getString(R.string.crop_size,box.width(),box.height()));
+        return true;
+    }
+
+    // Keyboard and switch users can move the crop with arrow keys. Shift
+    // adjusts the lower right edge, Alt adjusts the upper left edge.
+    @Override public boolean onKeyDown(int key,android.view.KeyEvent event) {
+        int step=Math.max(1,Math.min(source.getWidth(),source.getHeight())/100);
+        int dx=0,dy=0;
+        switch (key) {
+            case android.view.KeyEvent.KEYCODE_DPAD_LEFT: dx=-step; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_RIGHT: dx=step; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_UP: dy=-step; break;
+            case android.view.KeyEvent.KEYCODE_DPAD_DOWN: dy=step; break;
+            default: return super.onKeyDown(key,event);
+        }
+        if (event.isShiftPressed()) {
+            selection.right=clamp(selection.right+dx,selection.left+Math.min(24,selection.width()),source.getWidth());
+            selection.bottom=clamp(selection.bottom+dy,selection.top+Math.min(24,selection.height()),source.getHeight());
+        } else if (event.isAltPressed()) {
+            selection.left=clamp(selection.left+dx,0,Math.max(0,selection.right-24));
+            selection.top=clamp(selection.top+dy,0,Math.max(0,selection.bottom-24));
+        } else selection.offset(clamp(dx,-selection.left,source.getWidth()-selection.right),
+                clamp(dy,-selection.top,source.getHeight()-selection.bottom));
+        invalidate();
+        performClick();
+        return true;
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
@@ -105,8 +143,8 @@ final class CropView extends View {
             case MotionEvent.ACTION_MOVE:
             case MotionEvent.ACTION_UP:
                 float dx=x-downX,dy=y-downY;
-                float minW=Math.min(w,Math.max(24,36*density/scale));
-                float minH=Math.min(h,Math.max(24,36*density/scale));
+                float minW=Math.min(initial.width(),Math.max(24,36*density/scale));
+                float minH=Math.min(initial.height(),Math.max(24,36*density/scale));
                 if (drag==MOVE) {
                     selection.set(initial);
                     selection.offset(clamp(dx,-initial.left,w-initial.right),clamp(dy,-initial.top,h-initial.bottom));
@@ -115,7 +153,10 @@ final class CropView extends View {
                 if ((drag&RIGHT)!=0) selection.right=clamp(initial.right+dx,initial.left+minW,w);
                 if ((drag&TOP)!=0) selection.top=clamp(initial.top+dy,0,initial.bottom-minH);
                 if ((drag&BOTTOM)!=0) selection.bottom=clamp(initial.bottom+dy,initial.top+minH,h);
-                if (event.getActionMasked()==MotionEvent.ACTION_UP) drag=0;
+                if (event.getActionMasked()==MotionEvent.ACTION_UP) {
+                    drag=0;
+                    if (dx==0 && dy==0) performClick();
+                }
                 invalidate();
                 return true;
             case MotionEvent.ACTION_CANCEL:

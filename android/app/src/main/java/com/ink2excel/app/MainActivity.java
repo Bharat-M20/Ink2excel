@@ -333,7 +333,7 @@ public class MainActivity extends Activity {
         job = worker.submit(() -> {
             try (LineReader reader=new LineReader(asset("english.onnx"),
                     new String(asset("alphabet.txt"),StandardCharsets.UTF_8),
-                    new String(asset("words.txt"),StandardCharsets.UTF_8))) {
+                    new String(asset("words.txt"),StandardCharsets.UTF_8),asset("digits.onnx"))) {
                 PageScanner page = Photo.scanner(original);
                 double angle = !lines && page.hasForm() ? 0 : page.skew();
                 Bitmap aligned = angle==0 ? original : Photo.rotate(original,(float)-angle);
@@ -488,7 +488,11 @@ public class MainActivity extends Activity {
         switch (choice) {
             case 0:
                 android.content.ClipboardManager clipboard=getSystemService(android.content.ClipboardManager.class);
-                clipboard.setPrimaryClip(ClipData.newPlainText("Ink2Excel",content));
+                ClipData clip=ClipData.newPlainText("Ink2Excel",content);
+                android.os.PersistableBundle flags=new android.os.PersistableBundle();
+                flags.putBoolean("android.content.extra.IS_SENSITIVE",true);
+                clip.getDescription().setExtras(flags);
+                clipboard.setPrimaryClip(clip);
                 if (Build.VERSION.SDK_INT<33) message("Text copied.");
                 break;
             case 1:
@@ -586,13 +590,21 @@ public class MainActivity extends Activity {
         field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(500)});
         field.setSelection(field.length());
         panel.addView(field);
-        if (photo!=null && cell.width>0) {
+        if (cell.suggestion!=null) {
+            panel.addView(text("The two readers disagree. Check the photo for a decimal point or sign.",14,MUTED,true));
+            space(panel,6);
+            panel.addView(button("Use "+cell.suggestion,false,() -> {
+                field.setText(cell.suggestion);
+                field.setSelection(field.length());
+            }));
+        }
+        if (photo!=null && cell.width>0 && cell.suggestion==null) {
             Bitmap source=photo;
             Button digits=button("Try as whole number",false,() -> {});
             TextView hint=text("For separated digits only. Check the result before using it.",13,MUTED,false);
             digits.setOnClickListener(v -> {
                 digits.setEnabled(false);
-                digits.setText("Checking digits…");
+                digits.setText(R.string.checking_digits);
                 worker.submit(() -> {
                     String result;
                     try {
@@ -605,10 +617,10 @@ public class MainActivity extends Activity {
                     String value=result;
                     runOnUiThread(() -> {
                         if (!digits.isAttachedToWindow()) return;
-                        if (value.isEmpty()) digits.setText("No clear digit match");
+                        if (value.isEmpty()) digits.setText(R.string.no_match);
                         else {
                             digits.setEnabled(true);
-                            digits.setText("Use "+value);
+                            digits.setText(getString(R.string.use_value,value));
                             digits.setOnClickListener(view -> { field.setText(value); field.setSelection(value.length()); });
                         }
                     });
@@ -623,6 +635,7 @@ public class MainActivity extends Activity {
         android.content.DialogInterface.OnClickListener confirm=(dialog,which) -> {
             cell.text=field.getText().toString().trim();
             cell.review=false;
+            cell.suggestion=null;
             int y=reviewScroll.getScrollY(), x=reviewColumns.getScrollX();
             review();
             ScrollView rows=reviewScroll;
