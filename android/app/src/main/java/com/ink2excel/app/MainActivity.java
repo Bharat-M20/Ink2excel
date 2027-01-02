@@ -37,7 +37,7 @@ import java.util.concurrent.Future;
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
-/** Offline capture, review and export. All image and workbook processing runs off the UI thread. */
+/** Offline-first capture, review and export. All image and workbook processing runs off the UI thread. */
 public class MainActivity extends Activity {
     private static final int CAMERA = 1, PICK = 2, SAVE = 3, SHARE = 4, SAVE_TEXT = 5;
     private static final int PAPER = 0xfff6f8f6, INK = 0xff153931, MUTED = 0xff536861,
@@ -52,6 +52,10 @@ public class MainActivity extends Activity {
     private Uri captureUri;
     private boolean notes, saving, cropping;
     private int revision;
+    private CloudReader gateway;
+    CloudReader.Transport cloudTransport=CloudReader.HTTPS;
+    private String[] choices;
+    private String scanStatus;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -73,6 +77,7 @@ public class MainActivity extends Activity {
             String camera = state.getString("camera");
             if (camera != null) captureUri = Uri.parse(camera);
             notes = state.getBoolean("notes");
+            scanStatus=state.getString("scanStatus");
             ArrayList<String> data = state.getStringArrayList("cells");
             if (data != null) {
                 int cols = state.getInt("columns");
@@ -94,6 +99,7 @@ public class MainActivity extends Activity {
         super.onSaveInstanceState(state);
         if (captureUri != null) state.putString("camera",captureUri.toString());
         state.putBoolean("notes",notes);
+        state.putString("scanStatus",scanStatus);
         if (sheet != null) {
             ArrayList<String> data = new ArrayList<>();
             boolean[] flags = new boolean[sheet.columns*sheet.rows.size()];
@@ -159,7 +165,7 @@ public class MainActivity extends Activity {
         grow(bar,text(title,22,INK,true));
         if (action!=null) bar.addView(button(label,false,action));
         else {
-            TextView tag = text("Offline",13,GREEN,true);
+            TextView tag = text(gateway!=null && sheet==null && photo!=null ? "Connected" : "Offline",13,GREEN,true);
             tag.setBackground(rounded(MINT,14));
             tag.setPadding(dp(14),dp(7),dp(14),dp(7));
             bar.addView(tag);
@@ -194,7 +200,7 @@ public class MainActivity extends Activity {
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),PICK)));
         body.addView(card);
         space(body,22);
-        body.addView(text("Photos are processed on this device. No account or internet connection needed.",14,MUTED,false));
+        body.addView(text("Read handwriting works offline. Optional Cloud assist sends only the preview you approve to your server and chosen AI provider.",14,MUTED,false));
     }
 
     private void message(String value) { Toast.makeText(this,value,Toast.LENGTH_LONG).show(); }
@@ -274,7 +280,11 @@ public class MainActivity extends Activity {
         root.addView(text(notes ? "One row per line. Crop to keep only the writing."
                 : "Keep the column headings and all the rows you need.",14,MUTED,false));
         space(root,12);
-        root.addView(button("Read handwriting",true,this::scan));
+        LinearLayout readers=row();
+        grow(readers,button("Read handwriting",true,this::scan));
+        readers.addView(new Space(this),dp(8),1);
+        grow(readers,button("Cloud assist",false,this::connectCloud));
+        root.addView(readers);
     }
 
     private void crop() { crop(photo); }
@@ -325,36 +335,141 @@ public class MainActivity extends Activity {
             return out.toByteArray();
         }
     }
-    private void scan() {
-        ProgressBar bar = busy("Reading handwriting…");
-        int id = ++revision;
-        Bitmap original = photo;
-        boolean lines = notes;
-        job = worker.submit(() -> {
+    private void connectCloud() {
+        if (gateway!=null) { chooseProvider(); return; }
+        LinearLayout fields=column();
+        fields.setPadding(dp(20),dp(6),dp(20),0);
+        fields.addView(text("Connect to your Ink2Excel server. This checks available providers without sending a photo. Never enter a provider API key here.",15,MUTED,false));
+        EditText server=new EditText(this), access=new EditText(this);
+        server.setHint("https://your-server.example");
+        server.setSingleLine();
+        server.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        access.setHint("Private server access token");
+        access.setSingleLine();
+        access.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        access.setSaveEnabled(false);
+        if (Build.VERSION.SDK_INT>=26) access.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        fields.addView(server);
+        fields.addView(access);
+        fields.addView(text("Use only a server you trust. The token stays in memory for this session. Choose Disconnect to clear it.",14,MUTED,false));
+        ScrollView scroll=new ScrollView(this);
+        scroll.addView(fields);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Cloud assist").setView(scroll)
+                .setPositiveButton("Connect",null).setNegativeButton("Cancel",null).show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            CloudReader connection;
+            try {
+                connection=new CloudReader(server.getText().toString(),access.getText().toString().trim(),cloudTransport);
+            } catch (IllegalArgumentException invalid) {
+                access.setError("Use an HTTPS server address and its 64-character lowercase hex token.");
+                return;
+            }
+            dialog.dismiss();
+            gateway=connection;
+            busy("Checking server…");
+            int id=++revision;
+            job=worker.submit(() -> {
+                try {
+                    String[] providers=connection.providers();
+                    show(id,() -> {
+                        preview();
+                        if (providers.length==0) {
+                            gateway=null;
+                            message("No provider is enabled on this server. No photo was sent.");
+                        } else {
+                            choices=providers;
+                            chooseProvider();
+                        }
+                    });
+                } catch (Exception e) {
+                    show(id,() -> {
+                        gateway=null;
+                        preview();
+                        message("Check the server address, token and network. No photo was sent.");
+                    });
+                }
+            });
+        });
+    }
+
+    private void chooseProvider() {
+        String[] names=new String[choices.length];
+        for (int i=0;i<names.length;i++) names[i]=CloudReader.name(choices[i]);
+        new AlertDialog.Builder(this).setTitle("Choose a reader")
+                .setItems(names,(d,i) -> consent(choices[i]))
+                .setNegativeButton("Cancel",null)
+                .setNeutralButton("Disconnect",(d,i) -> { gateway=null; message("Disconnected."); }).show();
+    }
+
+    private void consent(String provider) {
+        String name=CloudReader.name(provider);
+        new AlertDialog.Builder(this).setTitle("Send this image to "+name+"?")
+                .setMessage("The entire preview, including any personal details, will go to "+
+                        gateway.origin+" and then "+name+" for "+(notes?"note":"table")+
+                        " recognition. Crop out private details first. Provider retention policies and charges may apply. "+
+                        "Canceling after upload cannot recall the image. Ink2Excel also checks the reading offline.")
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("Send once",(d,i) -> scan(provider)).show();
+    }
+
+    private void scan() { scan(null); }
+
+    private void scan(String provider) {
+        CloudReader connection=gateway;
+        ProgressBar bar=busy(provider==null ? "Reading handwriting…" : "Reading with "+CloudReader.name(provider)+"…");
+        int id=++revision;
+        Bitmap original=photo;
+        boolean lines=notes;
+        job=worker.submit(() -> {
+            Sheet cloud=null;
+            String failure="Cloud unavailable. Showing the offline scan.";
+            if (provider!=null) {
+                try {
+                    cloud=connection.scan(provider,original,lines);
+                } catch (CloudReader.Failure e) {
+                    if (e.status==429) failure="Cloud limit reached. Showing the offline scan.";
+                } catch (Exception | OutOfMemoryError ignored) {
+                    // Do not retry a billable scan or forward the photo to another provider.
+                }
+                if (Thread.currentThread().isInterrupted() || connection.cancelled()) return;
+            }
+            Sheet local=null;
+            Bitmap aligned=original;
+            String error="Try a smaller photo with clear handwriting and one table at a time.";
             try (LineReader reader=new LineReader(asset("english.onnx"),
                     new String(asset("alphabet.txt"),StandardCharsets.UTF_8),
                     new String(asset("words.txt"),StandardCharsets.UTF_8),asset("digits.onnx"))) {
-                PageScanner page = Photo.scanner(original);
-                double angle = !lines && page.hasForm() ? 0 : page.skew();
-                Bitmap aligned = angle==0 ? original : Photo.rotate(original,(float)-angle);
+                PageScanner page=Photo.scanner(original);
+                double angle=!lines && page.hasForm() ? 0 : page.skew();
+                aligned=angle==0 ? original : Photo.rotate(original,(float)-angle);
                 if (aligned!=original) page=Photo.scanner(aligned);
-                Sheet result = page.scan(reader,lines,(n,total) -> runOnUiThread(() -> {
+                local=page.scan(reader,lines,(n,total) -> runOnUiThread(() -> {
                     if (id!=revision) return;
                     bar.setIndeterminate(false);
                     bar.setMax(total);
                     bar.setProgress(n);
                 }));
-                show(id,() -> { photo=aligned; sheet=result; review(); });
             } catch (Exception | OutOfMemoryError | LinkageError e) {
+                if (e instanceof IllegalArgumentException) error=e.getMessage();
+            }
+            if (cloud==null && local==null) {
+                String explanation=(provider==null ? "" : "Cloud recognition also failed. ")+error;
                 show(id,() -> {
                     preview();
                     new AlertDialog.Builder(this).setTitle("Couldn’t read this photo")
-                        .setMessage(e instanceof IllegalArgumentException ? e.getMessage() :
-                            "Try a smaller photo with clear handwriting and one table at a time.")
+                        .setMessage(explanation)
                         .setNeutralButton("Crop photo",(dialog,which) -> crop())
                         .setPositiveButton("OK",null).show();
                 });
+                return;
             }
+            boolean matched=cloud!=null && CloudReader.compare(cloud,local,lines);
+            String status=provider==null ? null : cloud==null ? failure : CloudReader.name(provider)+
+                    (matched ? " · Compared with offline reading. Check highlighted cells." :
+                            " · No matching offline grid. Check every cell against the photo.");
+            Sheet result=cloud!=null ? cloud : local;
+            Bitmap source=cloud==null || matched ? aligned : original;
+            show(id,() -> { photo=source; sheet=result; scanStatus=status; review(); });
         });
     }
 
@@ -398,7 +513,8 @@ public class MainActivity extends Activity {
         String check=notes ? "" : sheet.checkTotal();
         if (!check.isEmpty()) root.addView(text(check,14,
                 check.startsWith("Check") ? Color.rgb(150,66,0) : GREEN,true));
-        if (check.isEmpty()) root.addView(text("Tap a cell to edit it. Check yellow cells and all amounts.",14,MUTED,false));
+        if (scanStatus!=null) root.addView(text(scanStatus,14,MUTED,false));
+        else if (check.isEmpty()) root.addView(text("Tap a cell to edit it. Check yellow cells and all amounts.",14,MUTED,false));
         space(root,12);
         ScrollView vertical = new ScrollView(this);
         reviewScroll = vertical;
@@ -590,6 +706,14 @@ public class MainActivity extends Activity {
         field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(500)});
         field.setSelection(field.length());
         panel.addView(field);
+        if (cell.offlineText!=null) {
+            String previous=cell.offlineText;
+            panel.addView(text("The offline reading differs. Check the source before confirming.",14,MUTED,true));
+            panel.addView(button(previous.isEmpty() ? "Use blank" : "Use offline reading · "+previous,false,() -> {
+                field.setText(previous);
+                field.setSelection(field.length());
+            }));
+        }
         if (cell.suggestion!=null) {
             panel.addView(text("The two readers disagree. Check the photo for a decimal point or sign.",14,MUTED,true));
             space(panel,6);
@@ -636,6 +760,7 @@ public class MainActivity extends Activity {
             cell.text=field.getText().toString().trim();
             cell.review=false;
             cell.suggestion=null;
+            cell.offlineText=null;
             int y=reviewScroll.getScrollY(), x=reviewColumns.getScrollX();
             review();
             ScrollView rows=reviewScroll;
@@ -702,6 +827,7 @@ public class MainActivity extends Activity {
         if (job!=null) {
             revision++;
             job.cancel(true);
+            if (gateway!=null) { gateway.cancel(); gateway=null; }
             job=null;
             if (photo==null) home(); else preview();
         } else if (sheet!=null) {
@@ -713,6 +839,7 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() { back(); }
     @Override protected void onDestroy() {
         revision++;
+        if (gateway!=null) gateway.cancel();
         if (saving) worker.shutdown(); else worker.shutdownNow();
         super.onDestroy();
     }

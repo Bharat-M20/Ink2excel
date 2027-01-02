@@ -4,9 +4,11 @@ Read handwritten English and numbers from photos, check the values against the p
 
 ## Android
 
-[Download the Android 1.4.0 test APK](Ink2Excel.apk) · [Installation and build guide](android/README_ANDROID.md)
+[Download the Android 1.5.0 test APK](Ink2Excel.apk) · [Installation and build guide](android/README_ANDROID.md)
 
 Open the app, take or choose a photo, then select **Table** for grids or aligned columns, or **Notes** for one row per line. Tap **Read handwriting**, review the result, then tap **Save Excel file**. The native app works without a computer or local server.
+
+**Cloud assist** optionally sends the displayed crop to a private server and your choice of OpenAI or Google Gemini after you approve each scan. It checks the result against the offline reading. The server requires separate setup. [Private server guide](cloud/README.md).
 
 Use **Crop** to select just the part of the photo you need. Keep column headers in view for tables. Table mode follows the grid and separates blue pen strokes from coloured ruling. If it detects an Amount column and a final Total row, it compares them during review. Use **Save & next** to review highlighted cells. Choose **Text** to copy, share, save or print the edited text.
 
@@ -23,6 +25,8 @@ python -m venv .venv
 Choose a photo and the layout, then click **Convert to Excel**. Check the original crops and edit cells before saving. Workbooks go to Downloads when available. The default English recognizer is packaged with the repository. Legacy TrOCR weights are optional.
 
 ## Recognition checks
+
+The following results measure offline recognition only. Cloud accuracy has not been measured.
 
 The four generated table examples in this repository contain 73 cells. The desktop pipeline matched 72 and the Android scanner on the host JVM matched 71, including numeric formatting. Real handwriting is more difficult.
 

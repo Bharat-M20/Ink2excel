@@ -2,7 +2,7 @@
 
 ## Try the app
 
-Download [Ink2Excel.apk](../Ink2Excel.apk) (version 1.4.0) from this branch on an Android 7.0 or newer device. In the GitHub file view, use **Download raw file**. Open the APK in Downloads and follow Android’s installation prompts. Only install a build you trust. The APK uses a test signing key. Android may reject an update over a version signed with another key. Save any work before removing an older version.
+Download [Ink2Excel.apk](../Ink2Excel.apk) (version 1.5.0) from this branch on an Android 7.0 or newer device. In the GitHub file view, use **Download raw file**. Open the APK in Downloads and follow Android’s installation prompts. Only install a build you trust. The APK uses a test signing key. Android may reject an update over a version signed with another key. Save any work before removing an older version.
 
 1. Open **Ink2Excel** from the launcher. Choose a photo or use the camera.
 2. Check the orientation. Use **Rotate** to put the writing upright. Tap **Crop**, drag the edges or corners around the writing, then tap **Use area**. **Reset** restores the original for selection. The source file stays intact.
@@ -10,6 +10,12 @@ Download [Ink2Excel.apk](../Ink2Excel.apk) (version 1.4.0) from this branch on a
 4. Tap **Read handwriting**. Compare the result with the photo. Tap any cell to see the original crop and edit the value. Yellow marks uncertain readings. Tap the **Check cells** count and use **Save & next** to step through them. **Edit grid** lets you add or remove rows and columns. Errors can also occur in unmarked cells.
 5. For clearly separated whole numbers, tap **Try as whole number**. Inspect the suggestion, tap **Use** if correct, then **Confirm**. This option can omit decimal points or signs. Use the regular editor for amounts, dates and mixed codes.
 6. Tap **Save Excel file**, choose a folder such as Downloads and save. Use **Open** with a spreadsheet viewer or **Share** to send a copy.
+
+## Optional Cloud assist
+
+**Read handwriting** uses the offline reader. **Cloud assist** needs a [private gateway](../cloud/README.md) and a configured provider. After connecting, choose OpenAI or Google Gemini. Check the destination, crop and selected mode before choosing **Send once**. Only the selected provider gets the image through your server. Uploading can incur charges.
+
+A successful cloud scan opens the provider’s draft in the review grid. Numeric readings and disagreements are highlighted. With matching grid dimensions and table headings, tapping a disputed cell offers the offline reading. A missing or different offline layout marks the whole sheet for review. Use **Photo** to check positions. When a cloud scan fails, the app shows the local result if available.
 
 ## Text and printing
 
@@ -31,7 +37,7 @@ For a column labelled **Amount**, **Amt.** or **Net amount** with a final **Tota
 
 ## Scope and privacy
 
-The app excludes its private files from Android backup and marks copied text as sensitive. The app runs locally with bundled models. It requires no PC, network permission, server address, account, camera permission or access to the entire photo library. Android handles capture, file selection and saving. Copying puts the text on the Android clipboard. Sharing, printing and saving to cloud storage can send data outside the device.
+The app excludes its private files from Android backup and marks copied text as sensitive. The APK includes internet permission for optional Cloud assist. Offline scans need no PC, server, account or internet connection. Cloud assist sends the approved preview to your configured server and selected provider. Their privacy and retention terms apply. The app requires no camera permission or access to the entire photo library. Android handles capture, file selection and saving. Copying puts the text on the Android clipboard. Sharing, printing and saving to cloud storage can send data outside the device.
 
 Photograph one page straight on in even light. Crop out unrelated material before scanning. The scanner allows 600 cells per sheet. It estimates small rotations and uses spacing and grid lines to separate cells. Strong perspective, unevenly spaced columns, cursive, merged cells, torn pages, complex forms and faint writing may require manual correction. Always verify totals, identifiers and dates. Save before leaving the review screen.
 

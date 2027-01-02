@@ -13,6 +13,7 @@ final class Sheet {
     static final class Cell {
         String text = "";
         String suggestion;
+        String offlineText;
         boolean review;
         float score;
         List<String> alternatives;

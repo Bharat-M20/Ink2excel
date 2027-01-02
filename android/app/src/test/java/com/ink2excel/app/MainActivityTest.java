@@ -202,4 +202,78 @@ public class MainActivityTest {
             }
         }
     }
+
+    private CloudReaderTest.Server connectWithPhoto(MainActivity activity,View root) throws Exception {
+        CloudReaderTest.Server server=new CloudReaderTest.Server();
+        activity.cloudTransport=server;
+        find(root,"Choose a photo").performClick();
+        int request=shadowOf(activity).getNextStartedActivityForResult().requestCode;
+        File image=new File("../../benchmark/dataset/case1_clear_ruled/image.png").getCanonicalFile();
+        activity.onActivityResult(request,Activity.RESULT_OK,new Intent().setData(Uri.fromFile(image)));
+        waitFor(root,"Cloud assist").performClick();
+        assertTrue(server.calls.isEmpty());
+        var setup=ShadowAlertDialog.getLatestAlertDialog();
+        var fields=(ViewGroup)((ViewGroup)shadowOf(setup).getView()).getChildAt(0);
+        ((android.widget.EditText)fields.getChildAt(1)).setText(CloudReaderTest.SERVER);
+        ((android.widget.EditText)fields.getChildAt(2)).setText(CloudReaderTest.TOKEN);
+        setup.getButton(-1).performClick();
+        waitFor(root,"Cloud assist");
+        assertEquals(1,server.calls.size());
+        assertEquals(0,server.calls.get(0).upload.size());
+        return server;
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void onlySendAfterConsentAndCompareBeforeExport() throws Exception {
+        try (var controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity=controller.get();
+            View root=activity.findViewById(android.R.id.content);
+            var server=connectWithPhoto(activity,root);
+            shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(0);
+            var consent=ShadowAlertDialog.getLatestAlertDialog();
+            assertTrue(shadowOf(consent).getMessage().toString().contains(CloudReaderTest.SERVER));
+            consent.getButton(-2).performClick();
+            shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(1,server.calls.size());
+            find(root,"Cloud assist").performClick();
+            shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(1);
+            ShadowAlertDialog.getLatestAlertDialog().getButton(-1).performClick();
+            waitFor(root,"Review sheet");
+            assertEquals(2,server.calls.size());
+            assertEquals("/v1/scan/gemini/table",server.calls.get(1).getURL().getPath());
+            assertTrue(server.calls.get(1).upload.size()>100);
+            find(root,"Pen").performClick();
+            var editor=ShadowAlertDialog.getLatestAlertDialog();
+            find(editor.getWindow().getDecorView(),"Use offline reading · Pencil").performClick();
+            editor.getButton(-1).performClick();
+            waitFor(root,"Pencil");
+            find(root,"Save Excel file").performClick();
+            var save=shadowOf(activity).getNextStartedActivityForResult();
+            File file=new File(activity.getCacheDir(),"combined.xlsx");
+            activity.onActivityResult(save.requestCode,Activity.RESULT_OK,new Intent().setData(Uri.fromFile(file)));
+            waitFor(root,"Review sheet");
+            try (ZipFile zip=new ZipFile(file)) {
+                String xml=new String(zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml")).readAllBytes());
+                assertTrue(xml.contains(">Pencil</t>"));
+                assertFalse(xml.contains(">Pen</t>"));
+            }
+            assertEquals(2,server.calls.size());
+        }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void rateLimitShowsOfflineSheetWithoutRetry() throws Exception {
+        try (var controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity activity=controller.get();
+            View root=activity.findViewById(android.R.id.content);
+            var server=connectWithPhoto(activity,root);
+            server.status=429;
+            shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(0);
+            ShadowAlertDialog.getLatestAlertDialog().getButton(-1).performClick();
+            waitFor(root,"Review sheet");
+            assertNotNull(find(root,"Cloud limit reached. Showing the offline scan."));
+            assertNotNull(find(root,"Pencil"));
+            assertEquals(2,server.calls.size());
+        }
+    }
 }
